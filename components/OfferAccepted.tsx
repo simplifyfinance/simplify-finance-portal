@@ -6,7 +6,7 @@ import { lenderSteps, preapprovalLine, pricingLine, anzTemplateFor,
          stillBlank, loanOnTheDeal, type PanelLine } from '@/lib/offer-accepted-panel'
 import { anzReductionEmail } from '@/lib/offer-accepted-rules'
 import { reworkFromDeposit, depositAsAssessed, depositToKeepLvr, dutyNow,
-         priceHasMoved, stampDutyNeedsUpdating, type Reworked } from '@/lib/contract-funding'
+         priceHasMoved, dutyLooksWrong, type Reworked } from '@/lib/contract-funding'
 import { purchaseRows, dutyLabelFor } from '@/lib/purchase-rows'
 import { otherSideGaps } from '@/lib/other-side'
 import { lenderOnTheDeal } from '@/lib/client-agreement'
@@ -113,6 +113,7 @@ export default function OfferAccepted({ deal, me, onUpdated }: {
   // obvious ones. Not saved until a choice is recorded.
   // The deposit being considered. Not saved until it is recorded.
   const [typedDeposit, setTypedDeposit] = useState('')
+  const [dutyErr, setDutyErr] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => { setD(deal) }, [deal])
@@ -180,6 +181,25 @@ export default function OfferAccepted({ deal, me, onUpdated }: {
       if (String(value ?? '') !== String(d[field] ?? '')) put(field, value)
     }
 
+  // DUTY IS REFUSED RATHER THAN SAVED WHEN IT CANNOT BE DUTY. The box keeps
+  // what was typed so it can be corrected, and nothing reaches the deal.
+  function onDutyBlur(e: any) {
+    const value = num(e.target.value) || null
+    if (value === null) {
+      setDutyErr('')
+      if (d.contract_stamp_duty != null) put('contract_stamp_duty', null)
+      return
+    }
+    const wrong = dutyLooksWrong(value, d.contract_price)
+    if (wrong) {
+      const bc = num(d.bc_data?.stampDuty)
+      setDutyErr(`${wrong}${bc > 0 ? ` The BC has ${money(bc)}.` : ''} Nothing has been saved.`)
+      return
+    }
+    setDutyErr('')
+    if (String(value) !== String(d.contract_stamp_duty ?? '')) put('contract_stamp_duty', value)
+  }
+
   const lenderName = d?.lenders?.name || lenderOnTheDeal(d?.lo_data || {})
   const blanks = stillBlank(d)
   const preapproval = preapprovalLine(d, lenderRow)
@@ -210,6 +230,12 @@ export default function OfferAccepted({ deal, me, onUpdated }: {
     || (estimate && paid && loanNow ? loanNow + (paid - estimate) : 0)
   const pricing = wouldBe > 0 ? pricingLine(lenderName, loanNow, wouldBe, threshold) : null
   const moved = priceHasMoved(d)
+  // THE DEPOSIT IS CHECKED ON EVERY CONTRACT, NOT ONLY WHEN THE PRICE MOVED.
+  // Fabio, 30 Nov 2026: "people change their minds... still follow the same
+  // process". A contract landing on the assessed price used to ask nobody
+  // anything, so those deals carried the BC's deposit and loan with no name
+  // and no date against them.
+  const onContract = num(d.contract_price) > 0
   const assessed = depositAsAssessed(d)
   const keepLvr = depositToKeepLvr(d)
   // See lib/the-loan-now.ts. seed only fills the boxes the first time; `now` is
@@ -479,29 +505,48 @@ export default function OfferAccepted({ deal, me, onUpdated }: {
         * A black border instead. The portal already uses it for the thing you
         * are meant to deal with, and it is now the only bordered card on the
         * panel, so the eye lands here without anything shouting. */}
-      {moved && (
+      {onContract && (
         <div className="mt-4 bg-card border-2 border-ink rounded-xl px-4 py-3.5">
           <div className="text-[13.5px] font-bold text-ink">
             How much would the clients like to put in?
           </div>
-          <div className="text-[12.5px] text-body mt-0.5 leading-relaxed">
-            They were going to bring {money(assessed)}. Total cost is now {money(dutyNow(d) + num(d.contract_price))},
-            against {money(num(d.bc_data?.purchasePrice) + num(d.bc_data?.stampDuty))} as assessed.
-          </div>
-
-          {stampDutyNeedsUpdating(d) && (
-            <div className="mt-2.5 bg-card border border-[#E7DECC] rounded-lg px-3 py-2.5">
-              <div className="text-[12.5px] font-medium text-ink">Stamp duty still needs the new figure.</div>
-              <div className="text-[11.5px] text-muted mt-0.5 leading-relaxed">
-                The BC has {money(d.bc_data?.stampDuty)}. Duty moves with the price and the portal
-                does not work it out &mdash; type it and everything below follows.
-              </div>
-              <input defaultValue={d.contract_stamp_duty ?? ''} key={`sd${d.contract_stamp_duty ?? ''}`}
-                onBlur={onBlurField('contract_stamp_duty', 'money')}
-                placeholder="duty on the price they paid"
-                className="mt-2 text-[12px] border border-[#E3E6E8] rounded-lg px-2.5 py-1.5 bg-card w-[210px]" />
+          {moved ? (
+            <div className="text-[12.5px] text-body mt-0.5 leading-relaxed">
+              They were going to bring {money(assessed)}. Total cost is now {money(dutyNow(d) + num(d.contract_price))},
+              against {money(num(d.bc_data?.purchasePrice) + num(d.bc_data?.stampDuty))} as assessed.
+            </div>
+          ) : (
+            <div className="text-[12.5px] text-body mt-0.5 leading-relaxed">
+              The contract came in at exactly what was assessed &mdash; {money(num(d.contract_price))}.
+              Nothing has moved. They were going to bring {money(assessed)}. Is that still what they want to do?
             </div>
           )}
+
+          {/* THE DUTY BOX NEVER GOES AWAY NOW.
+              30 Nov 2026, Tara Childs. The purchase price was typed in here by
+              hand, and the box then vanished - it only ever drew while the field
+              was empty. No other screen in the portal can write that column, so
+              a one-key mistake was permanent and funds to complete charged the
+              client duty of $1,002,000. Every other box on this panel can be
+              retyped any day; this one now can too. */}
+          <div className={`mt-2.5 rounded-lg px-3 py-2.5 border ${
+            dutyErr ? 'border-chase-edge bg-chase-bg' : 'bg-card border-[#E7DECC]'}`}>
+            {dutyErr
+              ? <div className="text-[12.5px] font-bold text-chase">{dutyErr}</div>
+              : <div className="text-[12.5px] font-medium text-ink">
+                  Stamp duty &mdash; {num(d.contract_stamp_duty) > 0
+                    ? money(num(d.contract_stamp_duty)) : 'not recorded'}
+                </div>}
+            <div className="text-[11.5px] text-muted mt-0.5 leading-relaxed">
+              {num(d.bc_data?.stampDuty) > 0 && <>The BC has {money(d.bc_data?.stampDuty)}. </>}
+              Duty moves with the price and the portal does not work it out &mdash; type it and
+              everything below follows.
+            </div>
+            <input defaultValue={d.contract_stamp_duty ?? ''} key={`sd${d.contract_stamp_duty ?? ''}`}
+              onBlur={onDutyBlur}
+              placeholder="duty on the price they paid"
+              className="mt-2 text-[12px] border border-[#E3E6E8] rounded-lg px-2.5 py-1.5 bg-card w-[210px]" />
+          </div>
 
           <button onClick={() => setTypedDeposit(String(assessed))}
             className={`w-full text-left mt-2 rounded-lg px-3 py-2.5 border bg-card transition ${

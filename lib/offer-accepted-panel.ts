@@ -152,6 +152,10 @@ export function stillBlank(deal: any): string[] {
   if (!txt(deal?.finance_clause_date)) out.push('the finance clause date')
   if (!num(deal?.contract_price)) out.push('the price paid')
   if (!num(deal?.deposit_paid)) out.push('the deposit paid')
+  // 30 Nov 2026. Duty was on no list anywhere, so a deal with none read as
+  // finished. Only chased when there is no duty figure at all - a BC duty that
+  // still stands is an answer.
+  if (!num(deal?.contract_stamp_duty) && !num(deal?.bc_data?.stampDuty)) out.push('the stamp duty')
   return out
 }
 

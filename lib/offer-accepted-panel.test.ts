@@ -152,13 +152,16 @@ describe('a half-filled panel is allowed, and says what is missing', () => {
   it('names each blank in words', () => {
     expect(stillBlank({})).toEqual([
       'the settlement date', 'the finance clause date', 'the price paid', 'the deposit paid',
+      // 30 Nov 2026. Duty was on no list anywhere, so a deal with none read as
+      // finished - see lib/the-duty-can-be-retyped.test.ts.
+      'the stamp duty',
     ])
   })
 
   it('and nothing once it is filled in', () => {
     expect(stillBlank({
       expected_settlement_date: '2026-11-28', finance_clause_date: '2026-10-10',
-      contract_price: 1180000, deposit_paid: 118000,
+      contract_price: 1180000, deposit_paid: 118000, contract_stamp_duty: 52000,
     })).toEqual([])
   })
 })
@@ -253,5 +256,18 @@ describe('the panel writes only its own columns', () => {
   it('the ANZ acknowledgement is handed over, never sent', () => {
     expect(code).toContain('anzReductionEmail(')
     expect(code).not.toMatch(/fetch\(['"]\/api\/send/)
+  })
+})
+
+// A BC DUTY THAT STILL STANDS IS AN ANSWER. Only a deal with no duty figure
+// anywhere is chased, because the common case is a contract at the assessed
+// price where the BC's duty is still the right one.
+describe('the stamp duty is only chased when there is none at all', () => {
+  it('a BC duty counts', () => {
+    expect(stillBlank({
+      expected_settlement_date: '2026-11-28', finance_clause_date: '2026-10-10',
+      contract_price: 1180000, deposit_paid: 118000,
+      bc_data: { stampDuty: 52000 },
+    })).toEqual([])
   })
 })

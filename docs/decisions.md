@@ -1135,3 +1135,45 @@ deleted. Not before - Singapore is the way back.
 
 The full account, including the 401 that cost twenty minutes, is in
 `docs/THE-MOVE-RUNBOOK.md`.
+
+## The deposit is checked on every contract - Fabio, 30 Nov 2026
+
+> "If a contract comes back at the exact purchase price assumed, I still want us
+> to double check deposits and everything because people change their minds. So
+> don't ignore everything and keep moving. Still follow the same process."
+
+The "how much would the clients like to put in?" card used to appear only when
+the contract price differed from the BC's. A contract landing on exactly the
+assessed price asked nobody anything, so those deals carried the BC's deposit
+and loan with **no name and no date against them**, and looked identical to a
+deal nobody had opened.
+
+It now appears on every deal with a contract price. When nothing has moved it
+says so in as many words rather than pretending it has. Same three choices, same
+recording - deposit, loan, the date and who said so.
+
+The cost is that the team answers a question on deals where they used to answer
+none. On a deal where nothing changed it is one click. That is the trade, and it
+was taken deliberately.
+
+## Stamp duty can always be retyped - 30 Nov 2026
+
+The duty box on that panel only drew while the field was empty, and no other
+screen in the portal writes that column. On Tara Childs the whole purchase
+price - $1,002,000 - went in by hand against a BC that said $42,000, and from
+that moment it could not be corrected from anywhere. Funds to complete charged
+the client a million dollars of duty.
+
+Three things changed, and the third is the one that matters:
+
+1. The box is always there, showing what is recorded, like every other box on
+   that panel.
+2. A figure that cannot be duty is refused and says why - at or above the price,
+   over a tenth of it, or under half a percent of it. Anything plausible goes
+   through in silence. **The portal still never works duty out** (Fabio, 28 Sep:
+   "we will type duty").
+3. `lib/the-duty-can-be-retyped.test.ts` fails the build if that box is ever put
+   behind a condition again.
+
+Duty also joins the panel's list of what is still missing, but only when there
+is no duty figure anywhere - a BC duty that still stands is an answer.

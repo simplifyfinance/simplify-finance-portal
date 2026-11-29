@@ -126,6 +126,24 @@ export function priceHasMoved(deal: any): boolean {
 // It is typed on the BC against the assessed price. The moment a contract comes
 // in at something else it is stale, and funds to complete would go on charging
 // the client duty on a price they did not pay.
+// A FIGURE THAT CANNOT BE STAMP DUTY.
+//
+// 30 Nov 2026, Tara Childs. The whole purchase price was typed into the duty
+// box - $1,002,000 against a BC that said $42,000 - and nothing anywhere said a
+// word. It is still not this portal's job to work duty out (Fabio, 28 Sep: "we
+// will type duty"), so this only refuses what cannot possibly be duty and says
+// nothing at all about anything plausible.
+//
+// Returns the sentence to show, or '' when the figure is allowed through.
+export function dutyLooksWrong(duty: any, price: any): string {
+  const d = num(duty), p = num(price)
+  if (d <= 0 || p <= 0) return ''
+  if (d >= p) return 'That is the purchase price, not the duty.'
+  if (d > p * 0.10) return 'That is more than a tenth of the price. Duty is never that much.'
+  if (d < p * 0.005) return 'That is less than half a percent of the price. Duty is never that little.'
+  return ''
+}
+
 export function stampDutyNeedsUpdating(deal: any): boolean {
   if (!priceHasMoved(deal)) return false
   if (num(deal?.bc_data?.stampDuty) <= 0) return false   // never had one; another gap
