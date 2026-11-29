@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { loadProceed, stageFor, hasProceeded, buildNextStepsContent } from '@/lib/proceed-flow'
+import { proceedLinkIsLive, expiredWords } from '@/lib/the-proceed-link-expires'
 import { confirmProceed, confirmOnArrival, requestCall } from './actions'
 import { optionFromLink } from '@/lib/bc-scenarios'
 import { choiceFromLink } from '@/lib/client-lender-choice'
@@ -101,6 +102,49 @@ export default async function ProceedPage({ params, searchParams }: { params: Pr
       ))}
     </div>
   )
+
+  // ---------------------------------------------------------------------
+  // THE LINK IS MORE THAN SIXTY DAYS OLD.
+  //
+  // 27 Nov 2026. Lais dos Santos pressed Proceed on a borrowing capacity email
+  // from 8 September - eleven weeks - on a deal Kylie had parked the same day.
+  // The portal moved it to Lending Options, emailed the broker and requested
+  // seven documents on SalesTrekker.
+  //
+  // Rates and policies had moved on. The figures she was agreeing to were not
+  // figures anybody would stand behind.
+  //
+  // DRAWN BEFORE EVERY OTHER BRANCH, so there is no path through this page that
+  // reaches a button. The server refuses it as well - see markProceeded - and
+  // that is the rule; this is only what she reads.
+  //
+  // IT SAYS NOTHING ABOUT THE DEAL. No figure, no bank, no loan amount. A stale
+  // quote is the one thing not to repeat, and this page is reached by a link
+  // anybody could be holding.
+  // ---------------------------------------------------------------------
+  if (!done && !proceedLinkIsLive(deal, stage, 'client')) {
+    const { heading, body, action } = expiredWords(deal, stage)
+    return card(
+      <>
+        {crest('!', '#F3EADA', '#8A6D3B')}
+        <h1 style={{ margin: '0 0 14px', fontSize: '21px', color: '#343333', textAlign: 'center', fontWeight: 700 }}>
+          {heading}
+        </h1>
+        {/* FABIO'S WORDING, VERBATIM - 29 Nov 2026. Not reworded to sound
+            friendlier. It is what the licensee will say to a client about
+            figures the business is not prepared to stand behind. */}
+        <p style={{ margin: '0 0 14px', fontSize: '14px', color: '#343333', lineHeight: 1.7 }}>
+          Hi {clientName},
+        </p>
+        <p style={{ margin: '0 0 14px', fontSize: '14px', color: '#555', lineHeight: 1.7 }}>
+          {body}
+        </p>
+        <p style={{ margin: 0, fontSize: '14px', color: '#555', lineHeight: 1.7 }}>
+          {action}
+        </p>
+      </>
+    )
+  }
 
   // ---------------------------------------------------------------------
   // THEY PRESSED "PROCEED WITH <BANK>" IN THE EMAIL.

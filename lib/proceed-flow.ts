@@ -6,6 +6,8 @@ import { createSupabaseAdmin } from '@/lib/supabase-admin'
 import { fileNote } from '@/lib/file-note'
 import { requestDocuments, brokerDocumentLine, type DocRequestResult } from '@/lib/document-request'
 import { brokerSubject } from '@/lib/the-client-agreed'
+import { proceedLinkIsLive, daysSinceSent, expiredFileNote,
+         expiredBrokerEmail } from '@/lib/the-proceed-link-expires'
 
 import type { ProceedStage } from './next-steps-copy'
 import { siteUrl } from './site-url'
@@ -187,6 +189,58 @@ export async function markProceeded(
 
   const { data: settings } = await supabase.from('settings').select('wealth_desk_link').eq('id', 'singleton').single()
   const wealthDeskLink = settings?.wealth_desk_link || ''
+
+  // SIXTY DAYS, AND THE SERVER IS WHERE IT IS ENFORCED - 27 Nov 2026.
+  //
+  // Lais dos Santos pressed Proceed on a borrowing capacity email sent eleven
+  // weeks earlier, on a deal the team had parked the same day it went out. The
+  // portal moved the deal, emailed the broker and requested seven documents.
+  //
+  // The page hides the button when a link is this old. That is a courtesy and
+  // nothing more - the page can be skipped, the form can be posted directly,
+  // and a hidden button has never stopped anything. THIS is the rule.
+  //
+  // It does not touch the office path, and it does not turn away a client who
+  // has already agreed. See lib/the-proceed-link-expires.ts.
+  if (!proceedLinkIsLive(deal, stage, by.source)) {
+    const days = daysSinceSent(deal, stage)
+    // THE DEAL SAYS SOMEBODY WAS TURNED AWAY. A client who tried and was
+    // refused is a client who wants to go ahead - that is a chase, not a
+    // non-event, and nobody would ever know it happened otherwise.
+    await fileNote(dealId, expiredFileNote(stage, days))
+    // AND SOMEBODY IS TOLD WHILE SHE IS STILL AT HER DESK.
+    //
+    // Fabio, 29 Nov 2026: "draft a warning to us so we know she clicked on it".
+    // A file note is a record. It is not a prompt, and nobody opens the file of
+    // a deal that was parked in September. This goes to an inbox.
+    //
+    // After the client's answer, never in front of it - the person who pressed
+    // the button waits for nothing. Same rule as every other notification on
+    // this page.
+    after(async () => {
+      try {
+        const brokerRecord = await resolveBrokerProfile(deal.assigned_broker)
+        const mail = expiredBrokerEmail(deal, stage, siteUrl())
+        await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+                     'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            from: 'Simplify Finance Portal <notifications@simplifyfinance.com.au>',
+            // THE OFFICE IS ON IT EVEN WITH NO BROKER ON THE DEAL. A parked
+            // deal is exactly the kind that has lost its broker, and that is
+            // not a reason for nobody to hear about it.
+            to: brokerRecord?.email || 'info@simplifyfinance.com.au',
+            cc: brokerRecord?.email ? 'info@simplifyfinance.com.au' : undefined,
+            subject: mail.subject,
+            html: mail.html,
+          }),
+        })
+      } catch { /* the file note is already written; this is the second copy */ }
+    })
+    return { ok: false as const, expired: true as const, days,
+             error: 'This link is out of date. Please call us for current figures.' }
+  }
 
   const alreadyProceeded = stage === 'BC' ? !!deal.client_proceeded : !!deal.lo_client_proceeded
   // What the lending options page shows the client once the write has landed.

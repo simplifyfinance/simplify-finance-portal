@@ -212,9 +212,29 @@ describe('the client is not made to wait for our work', () => {
     // The stage moving is the one thing the client is waiting to hear. If that
     // went into `after` too, the page would confirm something that had not
     // happened yet.
+    //
+    // MEASURED FROM THE WRITING HALF, NOT THE WHOLE FUNCTION - 29 Nov 2026.
+    // This used to slice from `markProceeded` itself and compare against the
+    // FIRST `after` in it. The 60-day expiry added an `after` above the write
+    // - it emails the office that a client was turned away - and that branch
+    // returns without writing anything at all, so the comparison was against
+    // work on a path the deal never takes. Sliced from the point the function
+    // decides to write, which is what the rule was always about.
     const s = flow()
-    const marked = s.slice(s.indexOf('export async function markProceeded'))
-    expect(marked.indexOf("client_proceeded: true")).toBeLessThan(marked.indexOf('after(async () =>'))
+    const writing = s.slice(s.indexOf('const alreadyProceeded'))
+    expect(writing.indexOf('client_proceeded: true')).toBeLessThan(writing.indexOf('after(async () =>'))
+  })
+
+  it('and the expired branch never writes anything at all', () => {
+    // The other half of the rule above. A client turned away must leave the
+    // deal exactly as it was - the file note and the warning email are the
+    // only things that happen.
+    const s = flow()
+    const expired = s.slice(s.indexOf('if (!proceedLinkIsLive('),
+                            s.indexOf('const alreadyProceeded'))
+    expect(expired).not.toContain('.update(')
+    expect(expired).toContain('expiredFileNote')
+    expect(expired).toContain('expiredBrokerEmail')
   })
 })
 

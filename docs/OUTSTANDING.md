@@ -889,3 +889,199 @@ row of empty boxes for work nobody has begun.
 `lib/nothing-is-lost.page.json` was edited by hand to move "Latest update" from
 the panel to the new file, which is exactly the friction that snapshot exists to
 create.
+
+---
+
+## THE TWO CLIENT RULES NOW AGREE — 27 Nov 2026
+
+Closing Catherine's second-applicant fault (see "THE SECOND APPLICANT NOBODY CAN
+READ" above). **This is SQL, not a ship.** It does not live in the repo and no
+test guards it.
+
+### What was wrong
+
+`clients` had two rules that answered the same question differently:
+
+- **UPDATE** asked *"can this person open a deal that mentions this client?"* —
+  and let the `deals` policies answer it.
+- **SELECT** wrote out its own list of who may look: admin, or sees-all, or the
+  broker whose `auth_broker_key()` matches, or the staff member who is the
+  assigned credit officer.
+
+The hand-written list had drifted from the real one in **three** ways:
+
+1. **Second applicants** — it matched `d.client_id` only, never the applicants
+   in `fact_find_data`. This is the one Catherine hit.
+2. **Team leads** — `deals` uses `auth_visible_broker_keys()` (plural). The
+   clients list used `auth_broker_key()` (singular), so anyone who can see
+   another broker's deals could not see those clients.
+3. **Settlements staff** — `deals` has a whole policy for them on lodged deals.
+   The clients list had never heard of it.
+
+### The fix: delete the list, ask the question
+
+```sql
+begin;
+drop policy "Client visibility via deals" on public.clients;
+create policy "Client visibility via deals" on public.clients
+for select using (
+  exists (
+    select 1 from deals d
+     where d.client_id = clients.id
+        or (d.fact_find_data -> 'applicants') @> jsonb_build_array(
+             jsonb_build_object('clientId', (clients.id)::text))
+  )
+);
+commit;
+```
+
+Identical to the UPDATE policy's condition, so the two cannot disagree again.
+The role test is not lost — it moved to where it belongs. The subquery runs
+under the caller's own RLS on `deals`, so the `deals` policies ARE the role
+test, in one place instead of two.
+
+**No new exposure.** Everyone it admits can already open the deal and read that
+client's name, income, assets and liabilities inside it.
+
+Rehearsed on **staging** first, then live.
+
+### WHAT THIS ALSO QUIETLY FIXED
+
+`CloseDeal.writePositions()` reads a client's current position before writing,
+so an empty Fact Find cannot blank a full record — the Natasha Chapman guard.
+
+**That read was one of the reads the old rule blocked**, so for every second
+applicant the guard came back empty, decided there was nothing to protect, and
+waved the write through. It could not fire. Now it can.
+
+Still unknown and worth checking one day: whether any second applicant's
+position was actually blanked while that guard was dead.
+
+### THE SHAPE OF THIS FAULT, WHICH WILL HAPPEN AGAIN
+
+Two rules answering one question, one of them copied out by hand. The copy went
+stale and nothing compared them. Both the Charles Mullins fault (compliance
+copy vs lo_data) and this one are the same shape.
+
+**Nothing in the ship pipeline checks database policies at all.** They are not
+in the repo, no test reads them, and the only reason this was found is that a
+person closing deals hit an error and wrote it down.
+
+---
+
+## I TOOK THE CREDIT TEAM'S DEALS AWAY FOR TWENTY MINUTES — 27 Nov 2026
+
+The `clients` read-rule fix above (two rules now agree) **was reverted on live
+within the hour.** Mel, a credit officer, opened her view and saw no deals at
+all. Fabio: "Can you stop everything that you're doing and find out what's going
+on?"
+
+Reverted to the morning's policy. Her deals came straight back, which confirms
+it was mine.
+
+### Why it broke
+
+The new policy checks, for every client row:
+
+```sql
+(d.fact_find_data -> 'applicants') @> jsonb_build_array(
+    jsonb_build_object('clientId', (clients.id)::text))
+```
+
+A jsonb containment search **with no index behind it**, evaluated across 1,930
+clients and 323 deals, on every screen that reads a client. The deal list
+embeds the client name, so when that times out the list comes back empty - and
+an empty list looks exactly like "you have no deals".
+
+**Nothing was wrong with the logic.** It was right this morning and it is still
+right. It is the cost of running it that was never considered.
+
+### THE PART THAT MATTERS MORE THAN THE BUG
+
+**I rehearsed it on staging and staging said it was fine.**
+
+Sydney staging holds **4 deals and 5 clients**. Production holds **323 and
+1,930**. A rule that is instant on four rows and fatal on two thousand passes a
+staging test every single time.
+
+So the rehearsal was worthless, and I did not know that when I said "run it on
+staging first, then live" - because nobody had counted what was in staging. We
+counted it twenty minutes later, for a different reason, and found four deals.
+
+**No policy change, no index change and no query change goes to live again off
+a staging test until staging holds production-sized data.** Staging proves
+logic. It cannot prove cost. Today it was used to prove cost, and it lied.
+
+### Where that leaves Catherine's fault
+
+Back as it was. The A&L question and the write-order fix are code and are still
+live - closing a lost deal still asks properly, and the message no longer lies
+about the deal. But a second applicant's position still cannot be read back, so
+answering **Yes** on a two-applicant deal still errors.
+
+**Not fixed again until there is somewhere real to measure it.** The rule needs
+an index to sit behind it, and an index has to be proven at 1,930 rows, not 5.
+
+---
+
+## THE SECOND APPLICANT, MEASURED PROPERLY — 27 Nov 2026, evening
+
+Everything above this heading about the `clients` read rule was written from
+assumption. This section is written from numbers. **Where they disagree, believe
+this one.**
+
+### What is PROVEN, by impersonating an admin in the SQL editor
+
+```sql
+begin;
+select set_config('request.jwt.claims',
+       json_build_object('sub', (select id from user_profiles where role='admin' limit 1),
+                         'role','authenticated')::text, true);
+set local role authenticated;
+select count(*) from clients where id = '<harrison>';   -- 1
+select count(*) from clients where id = '<jacob>';      -- 0
+rollback;
+```
+
+**A second applicant cannot be read by anybody, including an admin.** That is
+the whole of Catherine's error, confirmed rather than argued.
+
+### Every version tried, with its real cost
+
+| Version | Execution time |
+|---|---|
+| The rule as it stands today (main client only) | **14 ms** |
+| Add second applicants, no index | **10,385 ms** |
+| Add second applicants, GIN index, **role checks stripped out** | **13 ms** |
+| Add second applicants, GIN index, **role checks in** — the real thing | **17,873 ms** |
+
+The GIN index `deals_applicants_gin` was built and **left in place**. It is
+harmless and costs nothing; whatever the eventual fix is will want it.
+
+### THE MISTAKE, TWICE IN ONE DAY
+
+The 13 ms measurement was taken **without the role checks**, and handed to Fabio
+as proof it was safe. With the role checks in it is 17.9 seconds — worse than
+the unindexed version, because the planner cannot reach the index once the role
+conditions are wrapped around the containment test.
+
+**Measuring a simplified version of a policy measures nothing.** The role
+conditions are not decoration around the expensive part; they change which plan
+Postgres picks. Any future attempt must be measured as the actual policy, run as
+an actual role, before it goes near live. Twice today a number was produced that
+described a query nobody would ever run.
+
+### Where it stands
+
+**Reverted. Live is at 14 ms and the team is fine.** Catherine answers **No**
+when closing a lost deal, which is the default and almost always right.
+
+### What the fix probably is, UNTESTED
+
+The expensive part is searching inside `fact_find_data` for every client. A
+proper link - a small `deal_applicants (deal_id, client_id)` table kept up to
+date by a trigger - turns it into an indexed join and the role checks stop
+mattering, because there is an index to use either way.
+
+**That is a guess until it is measured.** Nobody runs it anywhere near live
+until there is a number taken from the real policy, as a real role.
