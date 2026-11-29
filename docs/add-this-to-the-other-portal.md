@@ -14,6 +14,10 @@ never the thing that fails loudly.
 This is the add-on. Work through it in order. Parts 1 and 2 take about fifteen
 minutes and close the whole class of problem.
 
+**Parts 1 to 7 are security. Part 8 is whether the figures are true. Part 9 is
+how to build on it** - the fourteen working rules, each one written after it
+cost us something. Part 9 is the one to hand to anybody new.
+
 ---
 
 ## Part 1 — Run this today
@@ -311,6 +315,166 @@ cannot find a record.
 part of an answer, with no sign that it is partial, is worse than showing an
 error. In Simplify, Portfolio Review's plan now refuses to build if it cannot
 read every trail line.
+
+---
+
+## Part 9 — How to build on it
+
+Parts 1 to 8 are about who can reach the data and whether the figures are true.
+This part is about how to work on the portal day to day.
+
+**Every rule below is here because ignoring it caused a real incident in the
+Simplify portal.** None of them are preferences. They are listed in the order
+they cost us the most.
+
+---
+
+### 1. Never tell anybody something worked without checking that it did
+
+The single most repeated fault we have had. Four separate times a success
+message was shown by code that verified nothing.
+
+- **Postgres returns zero rows and no error when a rule blocks a write.** Every
+  write does `.select()` and checks how many rows came back - not just whether
+  there was an error.
+- Every `fetch` checks `res.ok` before reporting success, and shows the body
+  when it is not.
+- Never swallow an error on anything a person has been told succeeded.
+- A "Saved" indicator reflects a write that came back, not one that was sent.
+
+### 2. One source of truth, always
+
+- **The database decides who sees what.** No allowlists, role checks or team
+  lists in the code. A hardcoded broker list silently overrode the database's
+  grants and locked somebody out of deals she had been given.
+- **The team is not a list in code.** Names, titles, licence numbers, emails -
+  all from settings. A hardcoded map with a fallback to a named person put the
+  wrong person's credit representative number on client-facing emails.
+- **A form's fields belong to one list.** Two hand-written field lists drift,
+  and did: thirteen fields reached the database and never the client email.
+
+### 3. If a value cannot be resolved, refuse and say so
+
+Never fall back to a named person, a zero, or an estimate. "Rate not confirmed"
+beats a plausible number. A blank is honest; a zero is a claim.
+
+### 4. The clock is the office's, not the machine's
+
+The database stores UTC and that is right. What is not right is a date reaching
+a person without being turned back into the office's day first.
+
+A card saved at 10:02am Sydney is stored as 23:02 the previous day. That was
+read as "last night", a member of staff was nearly challenged about working at
+eleven at night, and an hour went into an investigation pointed the wrong way.
+
+One function resolves every date shown to anybody, in the office's timezone, on
+the server and in the browser alike. **Never a fixed offset** - Sydney is UTC+11
+in November and UTC+10 in June, so a hardcoded +10 is wrong for half the year
+and only shows up in one season.
+
+### 5. A typed string is never an identity
+
+The same fault three times in two days: a loan split filed under its typed
+label, so two splits named after the same house read as one loan and $192,000
+looked missing; compliance answers filed under an applicant's name, orphaned the
+moment anyone corrected a spelling.
+
+Use ids. A name is something a person types and retypes. It is a label to print,
+never a key to look up by.
+
+### 6. A step that can fail silently is the worst kind
+
+A push to an external system was pressed, nothing went, and the portal wrote
+nothing - so a deal somebody had pushed and a deal nobody had touched were
+identical in the database. It took three SQL queries and the provider's request
+logs, at midnight, and it came close to being a conversation with a member of
+staff about whether she was telling the truth.
+
+- **Any step that matters leaves a mark on the record:** attempted at, by whom,
+  worked or failed. Written *before* the thing is tried, so a failure in the
+  middle still leaves the attempt behind.
+- **A popup is not a record.** It vanishes when it is clicked.
+- Nobody should have to interview their staff to find out whether a button
+  worked.
+
+### 7. Working is not the same as clicking
+
+A credit officer saved a card at 3:11pm and the portal signed her out for
+inactivity at 3:14pm. Her tab carried on talking to the database with no
+credentials for an hour, every read came back empty, and the screen looked
+completely normal.
+
+- **A save counts as being at the desk.** It cannot happen without a person.
+- Reading, writing on paper and doing sums at a desk is working. A timeout that
+  can fire on a working person must lose nothing and must say so at once.
+- When the portal signs somebody out, the tab says so within a minute, and their
+  work is already saved in their own browser before the message draws.
+
+### 8. When the record and a person's account disagree, assume the software failed
+
+Say what the record shows and what it cannot show. Never phrase a finding so it
+reads as an accusation. "The email was never sent" is a fact. "She did not press
+the button" is not the same sentence, and the second one costs a relationship.
+
+### 9. Never state a cause you have not proved
+
+Say "I do not know yet" and name the one check that would settle it. Reproduce
+rather than argue.
+
+A worked example, from the morning the database moved country. Everybody's
+sign-in failed with "Invalid email or password". The obvious answer was that the
+passwords had not come across. They had - checked first, all present. The real
+answer was a rejected API key, and the only place that was visible was the
+gateway log: **a wrong password is a 400, a rejected key is a 401.** Twenty
+minutes, and no theory offered before the log said so.
+
+### 10. A finding that is not written down did not happen
+
+**When work teaches something that was not known before, the document is updated
+in the same sitting, before moving on.** Not at the end, not when somebody asks.
+
+That includes a command in a plan that turns out to be wrong, an error hit and
+the fix that cleared it, a question answered that a document still lists as
+open, a prerequisite nobody knew about, and a number that measurement
+contradicts.
+
+**And the stale half matters as much as the new half.** A plan that still says
+"nothing is being done yet" three steps in is worse than one that says nothing,
+because somebody will follow it.
+
+Keep a decisions file. Write the decision there the moment it is made, in the
+same commit as the work. A decision already made is not reopened and nobody is
+asked the same question twice.
+
+### 11. Nothing that changes a screen ships without being opened and used
+
+Not described, not reasoned about, not covered by a unit test. Opened, clicked,
+typed into. Where two people are involved, that means two windows signed in as
+two people at the same time.
+
+We agreed this after a week in which three faults reached the team that no test
+in the repository could have caught: the page jumping under somebody who was
+typing, a person showing as present in a deal she had left hours earlier, and
+letters vanishing from a notes box while somebody wrote in it. All three would
+have been obvious within two minutes of opening the page.
+
+### 12. One thing per ship
+
+A batch of four changes went out together. When letters started disappearing,
+nobody could tell which of the four had done it. Small ships, one subject each,
+so a problem names its own cause.
+
+### 13. One command deploys, and it is a script
+
+Never a hand-written build-and-push chain. Piping a build into another command
+returns that command's exit code, so a broken build reads as a success and gets
+pushed. That happened. The script builds, refuses to commit if the build fails,
+and pushes.
+
+### 14. A fault that can come back gets a test that fails the build
+
+Fixing it is half the job. The other half is making it impossible to undo
+quietly.
 
 ---
 

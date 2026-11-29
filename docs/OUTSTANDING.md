@@ -1,6 +1,6 @@
 # Outstanding — Simplify Finance Portal
 
-Last updated: 23 Nov 2026
+Last updated: 30 Nov 2026
 
 This is the running list. Fabio: say "check the outstanding list" in any future
 session and it gets read first, before anything else.
@@ -48,8 +48,47 @@ live with no file anywhere that creates them.** Bringing it up needs
 production's real schema pulled out properly (pg_dump via libpq, already
 installed on the Mac). A sit-down job. Nothing day to day depends on it.
 
-Project refs: production `brjytbuirbupatjtauhx` (Singapore), staging
-`jfgsyotmvwxeaohwdejv` (Seoul).
+Project refs, corrected 30 Nov 2026 after the move: production
+`owcbeqwaaflhqiylzvou` (Sydney), staging `jjxelxgpvyiprsnqhgql` (Sydney).
+The old pair - `brjytbuirbupatjtauhx` (Singapore) and `jfgsyotmvwxeaohwdejv`
+(Seoul) - are kept until 7 Dec 2026 and then deleted.
+
+### 3b. The robot's sign-in, and two things that cost an hour on 30 Nov
+The browser stage failed with "THE ROBOT IS NOT SIGNED IN", and
+`portal-login.sh` then refused every password. Two separate faults, neither of
+them the password:
+
+**One. `.env.local` held the new-style Supabase keys** (`sb_publishable_...`,
+`sb_secret_...`). The portal's Supabase library cannot use those - the same
+fault that cost twenty minutes on the live move the same morning. The sign-in
+failed before the request ever left the browser, so **nothing appeared in
+staging's log at all**, which sent the search in the wrong direction.
+
+Only the legacy `eyJ...` keys work. Both files written during the Sydney
+staging work had the new ones.
+
+**Two. `portal-login.sh` will happily use a portal somebody else started.** It
+runs `next dev -p 3100`, then waits for *anything* to answer on 3100. If an
+older server is still holding that port - as one was - the new one never binds,
+the script never says so, and the Chrome window is a portal running the **old**
+environment. Editing `.env.local` changes nothing until that old server dies.
+
+Two lines would fix it: refuse to start if 3100 is already in use, and say so.
+
+**The command that settles it in two seconds**, when a sign-in is refused and
+the cause is not obvious - it says 200, 400 or 401 and ends the argument:
+
+```
+set -a; . ./.env.local; set +a; curl -s -w '\nHTTP %{http_code}\n' \
+  -X POST "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/token?grant_type=password" \
+  -H "apikey: $NEXT_PUBLIC_SUPABASE_ANON_KEY" -H "Content-Type: application/json" \
+  -d '{"email":"...","password":"..."}'
+```
+
+**400 is a wrong password. 401 is a rejected key. 200 means the account is fine
+and the browser is the problem.** Staging has two accounts only:
+`staging@simplifyfinance.com.au` and `fabio+staging@simplifyfinance.com.au`.
+Your own address does not exist there.
 
 ### 4. Two files Claude cannot delete
 - `_to_delete/StatementNotes.tsx`

@@ -1102,3 +1102,36 @@ cannot carry a field it does not name. Pass the borrowing capacity whole
 (lmiFrom on purchaseRows). lib/every-card-reads-the-premium.test.ts fails if
 anybody writes one the old way, and fails if anybody adds LMI to SMSF,
 bridging or first home buyer.
+
+## The portal runs in Sydney - Fabio, 30 Nov 2026
+
+Production moved from Singapore (`brjytbuirbupatjtauhx`) to Sydney
+(`owcbeqwaaflhqiylzvou`) between 6:02am and 7:00am on Monday 30 November.
+Nobody was signed in. Nothing was lost - confirmed against the old project
+afterwards: zero sign-ins, zero deals touched, zero notes, zero clients added
+after 6am.
+
+**This is settled. Do not reopen it, and do not propose moving anything back.**
+
+The reason it was done: every request used to cross the Pacific. `vercel.json`
+pins the server code to `syd1` and the database now sits beside it.
+
+What travels with a move, learned by doing it rather than from the
+documentation:
+
+- `supabase db dump` does **not** exclude `auth`, whatever the guides say. The
+  18 logins and their password hashes come across on their own and staff keep
+  the passwords they already have. That was the single biggest unknown and it
+  is now answered.
+- It **does** bring `storage.objects` - the file RECORDS - without the files.
+  Dump with `-x storage.objects` and copy the documents separately, or the
+  portal lists 635 documents that are not there.
+- Documents are a separate job. 635 took 9 min 26 s.
+- The legacy `eyJ…` keys are the ones that work. The newer `sb_secret_…` keys
+  fail with "Invalid Compact JWS".
+
+**The old pair stays until 7 December**, then Singapore and Seoul staging are
+deleted. Not before - Singapore is the way back.
+
+The full account, including the 401 that cost twenty minutes, is in
+`docs/THE-MOVE-RUNBOOK.md`.

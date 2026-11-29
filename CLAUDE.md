@@ -16,8 +16,21 @@ the private repo `simplifyfinance/simplify-finance-portal` and the working chat.
   the build fails, and pushes. Never hand-write a build-and-push chain: piping
   `npm run build` into `tail` returns tail's exit code, so a broken build reads as a
   success and gets pushed. That happened.
-- Staging and production share one Supabase project. There is no safe database to
-  experiment on. Test on **cloned** deals, never live client files.
+- **There are four databases. Know which one a command is pointing at before you
+  run it.** Every project page looks identical and nothing on it says which is which.
+  A key copied from the wrong tab is what broke the switch on 30 November.
+
+  | | Reference | Where |
+  |---|---|---|
+  | **Live portal** | `owcbeqwaaflhqiylzvou` | Sydney, `ap-southeast-2` |
+  | Staging, what ships test against | `jjxelxgpvyiprsnqhgql` | Sydney |
+  | Old live portal, keep until 7 Dec | `brjytbuirbupatjtauhx` | Singapore |
+  | Old staging, keep until 7 Dec | `jfgsyotmvwxeaohwdejv` | Seoul |
+
+- Staging is a real separate project as of 25 November, but it is **thin** - four
+  deals against production's 325. A test that passes on it may be passing because
+  the boxes are empty. That has already happened once. Test on **cloned** deals,
+  never live client files.
 
 ## Never claim something worked without checking it
 

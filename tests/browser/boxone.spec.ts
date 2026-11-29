@@ -110,15 +110,39 @@ test.describe('box one — primary reasons for seeking credit', () => {
       return { names: names.slice(0, 12), tabs: tabs.filter(x => /^[A-Z][a-z]+$/.test(x.trim())).slice(0, 8) }
     }
 
+    // WAIT FOR THE WRITING TO SETTLE, NOT FOR THE BOX TO BE NON-EMPTY.
+    //
+    // 29 Nov 2026, found on the first robot run against a full-sized copy of
+    // production. This read `not.toHaveValue('')` after the click - and on a
+    // deal whose box ALREADY HELD TEXT that is true before the button has done
+    // anything. So the first read returned the previously SAVED sentence and
+    // the second returned the newly written paragraph, and the test reported
+    // that the same button wrote two different things.
+    //
+    // It did not. Every deal in the real book has these boxes filled in; only
+    // the empty staging deal made this test look honest. A test that passes
+    // because the data is thin is worse than no test.
+    //
+    // So: poll until two reads 300ms apart agree, which is "the writer has
+    // finished", and do it the same way for both presses.
+    const settled = async () => {
+      let last = await box.inputValue()
+      for (let i = 0; i < 40; i++) {
+        await page.waitForTimeout(300)
+        const now = await box.inputValue()
+        if (now === last && now !== '') return now
+        last = now
+      }
+      return last
+    }
+
     const before1 = await whoIsShowing()
     await box.locator('xpath=following::button[contains(., "Write from the deal")][1]').click()
-    await expect(box).not.toHaveValue('', { timeout: 5_000 })
-    const first = await box.inputValue()
+    const first = await settled()
 
     const before2 = await whoIsShowing()
     await box.locator('xpath=following::button[contains(., "Write from the deal")][1]').click()
-    await page.waitForTimeout(500)
-    const second = await box.inputValue()
+    const second = await settled()
 
     if (first !== second) {
       console.log('\n' + '='.repeat(70))
