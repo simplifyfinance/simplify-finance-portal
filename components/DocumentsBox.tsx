@@ -194,6 +194,43 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
   // A CHASE IS NOT A SECOND REQUEST. Pressing request again would send the same
   // list to the same person as though nobody had replied. This says what is
   // still missing and how long it has been. See app/api/chase-documents.
+  // THE NEW WAY, AND IT IS A DIFFERENT THING FROM THE BUTTON BELOW.
+  //
+  // The old Request emails one of our own team, who goes to SalesTrekker,
+  // invites the client there and chases them there. This sends the CLIENT their
+  // own address, with a code, to a page that lists exactly what is ticked.
+  //
+  // WHAT IS TICKED IS WHAT IS ASKED FOR. Fabio, 1 Dec: "we can request
+  // documents at any time by ticking the boxes of the documents that we want
+  // and then pressing request." Not what has never been asked before - what is
+  // ticked now. Untick what you do not want and it is not on their page.
+  const [linking, setLinking] = useState(false)
+  const [linkMsg, setLinkMsg] = useState<{ ok: boolean; why: string } | null>(null)
+
+  async function sendTheirLink() {
+    const keys = nowRows.filter(r => r.ticked && !r.receivedAt).map(r => r.key)
+    setLinking(true); setLinkMsg(null)
+    try {
+      const r = await fetch('/api/send-client-link', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dealId: deal.id, keys }),
+      })
+      const d = await r.json()
+      setLinkMsg({ ok: !!d.ok, why: String(d.why || '') })
+      if (d.ok) {
+        const { data } = await supabase.from('deals')
+          .select('document_progress').eq('id', deal.id).maybeSingle()
+        if (data?.document_progress) {
+          setProgress(data.document_progress)
+          onUpdated?.({ document_progress: data.document_progress })
+        }
+      }
+    } catch {
+      setLinkMsg({ ok: false, why: 'That did not go. Nothing has been recorded - try again.' })
+    }
+    setLinking(false)
+  }
+
   async function chaseThem() {
     setChasing(true); setChaseMsg(''); setErr('')
     try {
@@ -342,12 +379,22 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
             blue button that says request from the client... it should be a
             green button that says Request." It was a pale blue bar across the
             middle of the box, the only blue thing in a green box. */}
+        {variant === 'tab' ? (
+          <Act tone="docs" small main onClick={sendTheirLink}
+            disabled={linking || nowRows.filter(r => r.ticked && !r.receivedAt).length === 0}
+            icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                       strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 3L3 10l7 3 3 7z" /></svg>}>
+            {linking ? 'Sending…' : 'Send the client their link'}
+          </Act>
+        ) : (
         <Act tone="docs" small main onClick={requestThem} disabled={sending || pending.length === 0}
           icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
                      strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 3L3 10l7 3 3 7z" /></svg>}>
           {sending ? 'Sending…' : 'Request'}
         </Act>
+        )}
       </>}>
       {/* THE COUNTS BELONG TO THE PANEL AND NOT TO THE TAB.
         *
@@ -530,7 +577,20 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
             * seconds rather than a phone call.
             * FOLDED, because it is read to settle an argument and not on a
             * normal morning. */}
-          {rounds.length > 0 && (
+          {linkMsg && (
+            <p className={`m-0 px-4 py-2.5 text-[12.3px] leading-[1.55] border-b ${linkMsg.ok
+              ? 'bg-done-bg border-done-edge text-done'
+              : 'bg-chase-bg border-chase-edge text-chase'}`}>
+              {linkMsg.why}
+            </p>
+          )}
+
+          {/* THE OLD ROUND, AND THE OLD CHASE, BELONG TO THE OLD WAY.
+            * Both ask one of our own team to go to SalesTrekker. On the tab
+            * they would sit under a button that does the opposite, and Fabio
+            * read exactly that: "that button is just asking Ellie to chase it,
+            * and that is not what we are doing here." */}
+          {variant === 'panel' && rounds.length > 0 && (
             <div className="m-4 mb-0">
               <div className="flex items-baseline gap-2">
                 <span className="text-[12px] font-bold text-ink">Asked for</span>

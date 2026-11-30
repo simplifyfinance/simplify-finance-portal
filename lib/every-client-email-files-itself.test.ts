@@ -17,6 +17,10 @@ import { bccForDeal, bccGap } from './files-itself-in-salestrekker'
 const TO_A_CLIENT: Record<string, string> = {
   'app/api/send-milestone-email/route.ts': 'the five milestone letters',
   'app/api/send-next-steps-email/route.ts': 'next steps, after a stage moves',
+  // THE CLIENT'S OWN DOCUMENT LINK. 1 Dec 2026, and the thing that replaces the
+  // SalesTrekker round trip: the client is emailed their own address instead of
+  // one of us being emailed to go and invite them somewhere else.
+  'app/api/send-client-link/route.ts': 'the client\u2019s link to their documents page',
 }
 
 // Sends mail, but not to a client about a deal. Each one needs a reason.
