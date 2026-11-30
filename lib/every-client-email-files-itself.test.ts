@@ -21,6 +21,9 @@ const TO_A_CLIENT: Record<string, string> = {
   // SalesTrekker round trip: the client is emailed their own address instead of
   // one of us being emailed to go and invite them somewhere else.
   'app/api/send-client-link/route.ts': 'the client\u2019s link to their documents page',
+  // THE SEVEN DAY REMINDER. Same client, same deal, same link - so it files
+  // itself in SalesTrekker like the first one did.
+  'app/api/chase-clients/route.ts': 'the reminder about documents still to send',
 }
 
 // Sends mail, but not to a client about a deal. Each one needs a reason.

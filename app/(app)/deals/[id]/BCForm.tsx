@@ -2,7 +2,6 @@
 import OrderValuation from '@/components/OrderValuation'
 import HandoverBox from '@/components/Handover'
 import WhatNow from '@/components/WhatNow'
-import WhatWeStillNeed from '@/components/WhatWeStillNeed'
 import { addSystemNote } from '@/components/DealFile'
 import { sentEmailAsText } from '@/lib/email-as-text'
 import { askedPatch, goingOut } from '@/lib/what-we-still-need'
@@ -1918,7 +1917,6 @@ export default function BCForm({ deal, onDataChange, onStageChange, userRole, on
       // how long somebody has been waiting is measured from the first ask.
       const updates: any = {
         bc_sent_at: nowIso,
-        ...askedPatch(deal, goingOut(deal, questionsDropped).map(q => q.key), new Date(nowIso)),
       }
       if (!deal.assigned_credit_officer && !bcCompletedAt) {
         updates.bc_completed_at = nowIso
@@ -2169,8 +2167,15 @@ Key assumptions: ${checklistText}`
           already here when they press Send. Unticking a line takes it out of
           the preview underneath straight away - the panel and the email are the
           same list, so there is never a question about what actually goes. */}
-      <WhatWeStillNeed deal={deal} me={me} dropped={questionsDropped}
-        onDropped={setQuestionsDropped} onChanged={() => window.location.reload()} />
+      {/* THE QUESTIONS MOVED TO THE DOCUMENTS TAB. 1 Dec 2026.
+        *
+        * They sat here and rode out on this email as prose below the figures,
+        * where a busy person skims past them, nothing records that they did
+        * not answer, and two weeks later credit asks the same thing.
+        *
+        * They are asked on the client's own page now, behind their code, one
+        * at a time, each saying why. One home: the Documents tab.
+        * See docs/collecting-documents.md. */}
 
       {undoThen && (
         <UndoTheAgreement deal={deal} stage="bc"

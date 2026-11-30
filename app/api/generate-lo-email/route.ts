@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { stillNeedFor } from '@/lib/still-need-for-deal'
 import { documentsStillOutFor } from '@/lib/documents-block-for'
 import { clientLoan } from '@/lib/lmi'
 import { loPurchaseBlock, isBuyAndSell } from '@/lib/lo-purchase-block'
@@ -605,10 +604,17 @@ export async function POST(req: NextRequest) {
   // to pass it on. Empty where the notice is off, or where every bank quoted has
   // already moved. See lib/rate-notice.ts.
   const rbaLines = await rateNoticeLines((sortedLenders || []).map((l: any) => l?.lenderName))
-  // UNDER THE OPTIONS, ABOVE THE CAVEATS. They opened this to see the rates.
-  // Asking first is how the questions become the thing between them and the
-  // answer, and then they are skimmed past.
-  body += await stillNeedFor(dealId, d?.questionsDropped, ffData)
+  // THE QUESTIONS CAME OFF THIS EMAIL. 1 Dec 2026.
+  //
+  // They used to ride out as prose below the figures. A busy person skims past
+  // them, nothing records that they did not answer, nothing chases them, and two
+  // weeks later credit asks the same thing. Fabio: the questions go in the portal
+  // with the documents, behind the client's own code, one at a time, each saying
+  // why it is being asked.
+  //
+  // They are asked on the client's document page now. Nothing here asks anything.
+  // See docs/collecting-documents.md.
+
   // AND THE DOCUMENTS, DIRECTLY UNDER THE QUESTIONS.
   //
   // Two blocks rather than one, because they are two different jobs with two

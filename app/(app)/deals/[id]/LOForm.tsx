@@ -1,7 +1,6 @@
 'use client'
 import HandoverBox from '@/components/Handover'
 import WhatNow from '@/components/WhatNow'
-import WhatWeStillNeed from '@/components/WhatWeStillNeed'
 import { addSystemNote } from '@/components/DealFile'
 import { sentEmailAsText } from '@/lib/email-as-text'
 import { askedPatch, goingOut } from '@/lib/what-we-still-need'
@@ -1869,7 +1868,6 @@ export default function LOForm({ deal, onStageChange, userRole, onSaveStatus, on
       // went out THERE, which is what "asked on 14 October" has to mean.
       const updates: any = {
         lo_sent_at: nowIso,
-        ...askedPatch(deal, goingOut(deal, questionsDropped).map(q => q.key), new Date(nowIso)),
       }
       if (!deal.assigned_credit_officer && !loCompletedAt) updates.lo_completed_at = nowIso
 
@@ -2139,8 +2137,15 @@ export default function LOForm({ deal, onStageChange, userRole, onSaveStatus, on
           27 Oct 2026. Only what is still open reaches this email. A question
           answered after the BC is shown closed here rather than hidden - it is
           the only way anybody will trust the list. */}
-      <WhatWeStillNeed deal={deal} me={me} dropped={questionsDropped}
-        onDropped={keepDropped} onChanged={() => window.location.reload()} />
+      {/* THE QUESTIONS MOVED TO THE DOCUMENTS TAB. 1 Dec 2026.
+        *
+        * They sat here and rode out on this email as prose below the figures,
+        * where a busy person skims past them, nothing records that they did
+        * not answer, and two weeks later credit asks the same thing.
+        *
+        * They are asked on the client's own page now, behind their code, one
+        * at a time, each saying why. One home: the Documents tab.
+        * See docs/collecting-documents.md. */}
 
       {undoThen && (
         <UndoTheAgreement deal={deal} stage="lo"

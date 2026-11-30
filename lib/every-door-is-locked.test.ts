@@ -65,7 +65,13 @@ const dangerous   = (s: string) => sendsMail(s) || usesMasterKey(s) || buildsADo
 // the fault the audit found that morning. See lib/only-staff.ts.
 const checksTheUser  = (s: string) => /auth\.getUser\(\)/.test(s) || /onlyStaff\(\)/.test(s)
 const checksAToken   = (s: string) => /verifyReady\(|verifyOpportunity\(|verifyToken\(/.test(s)
-const asksWhoIsCalling = (s: string) => checksTheUser(s) || checksAToken(s)
+// AND THE CLOCK COUNTS TOO, 1 Dec 2026. A job that runs on a schedule has no
+// signed-in user and no signed link, so it cannot answer either of the two
+// questions above - but it is not therefore open. onlyTheScheduler() requires
+// Vercel's own header, which a request from the internet cannot carry, or a
+// shared secret; with neither set the answer is no. See lib/only-the-scheduler.ts.
+const checksTheClock = (s: string) => /onlyTheScheduler\(/.test(s)
+const asksWhoIsCalling = (s: string) => checksTheUser(s) || checksAToken(s) || checksTheClock(s)
 
 describe('every route that can do damage asks who is calling', () => {
   it('finds the routes at all', () => {

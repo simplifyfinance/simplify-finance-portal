@@ -24,6 +24,16 @@ const ALLOWED: Record<string, string> = {
   '2fa/send':   'runs before sign-in is finished; checks the user id, which is all it can',
   '2fa/verify': 'the same - this IS the sign-in',
   'version':    'returns a build number and nothing else',
+  // THERE IS NO STAFF MEMBER TO CHECK. 1 Dec 2026. This one is called by the
+  // clock at 10am, not by a person, so onlyStaff() has nobody to look up - and
+  // requiring an active staff record would mean the reminders never go.
+  //
+  // It is not open. onlyTheScheduler() demands Vercel's own header, which a
+  // request from the internet cannot carry, or a shared secret; with neither
+  // set the answer is no. lib/every-door-is-locked.test.ts counts that as
+  // asking who is calling, and this is the same decision written twice because
+  // the two tests guard different halves of it.
+  'chase-clients': 'run by the clock, not a person - guarded by onlyTheScheduler() instead',
 }
 
 function routes(dir: string, prefix = ''): string[] {

@@ -5,7 +5,6 @@ import { card, row } from '@/lib/email-card'
 import { bufferNoteBlock } from '@/lib/buffer-note'
 import { dutyLabel as sharedDutyLabel } from '@/lib/duty-state'
 import { NextRequest, NextResponse } from 'next/server'
-import { stillNeedFor } from '@/lib/still-need-for-deal'
 import { ctas, ctasTwo } from '@/lib/email-buttons'
 import { labelOf as scenarioLabel } from '@/lib/bc-scenarios'
 import { resolveBrokerProfile, noBrokerMessage } from '@/lib/broker-profile'
@@ -797,7 +796,17 @@ export async function POST(req: NextRequest) {
 
   // Built once, printed by whichever of the twenty-two templates runs below.
   // A second copy per template is how one of them quietly loses it.
-  const stillNeed = await stillNeedFor(dealId, d.questionsDropped)
+// THE QUESTIONS CAME OFF THIS EMAIL. 1 Dec 2026.
+//
+// They used to ride out as prose below the figures. A busy person skims past
+// them, nothing records that they did not answer, nothing chases them, and two
+// weeks later credit asks the same thing. Fabio: the questions go in the portal
+// with the documents, behind the client's own code, one at a time, each saying
+// why it is being asked.
+//
+// They are asked on the client's document page now. Nothing here asks anything.
+// See docs/collecting-documents.md.
+  const stillNeed = ''
 
   let body = ''
 
