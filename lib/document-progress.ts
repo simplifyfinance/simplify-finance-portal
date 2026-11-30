@@ -76,6 +76,19 @@ export type DocProgress = {
    * A key that is no longer on the list is ignored, like every other map here.
    */
   received?: Record<string, { at: string; by: string }>
+  /**
+   * WHICH OF THE LANE EMAILS HAVE ALREADY GONE.
+   *
+   * 30 Nov 2026, with the four lanes. "Every credit critical document is in"
+   * stays true forever once it is true, so without this the portal would tell
+   * credit the same thing every time anybody touched the deal.
+   *
+   * Keyed by what was said, not by when. Two entries, at most, for the life of
+   * a deal - see which-lane.ts. Unticking a document that has come in does NOT
+   * clear these: the email was sent, a person read it, and pretending it was
+   * not sent would send it twice.
+   */
+  told?: Record<string, { at: string; by: string }>
 }
 
 // A row as the screen renders it: the rule's version, plus whether it is
@@ -305,6 +318,25 @@ export function withUnreceived(progress: DocProgress, key: string): DocProgress 
   const received = { ...(progress.received || {}) }
   delete received[String(key ?? '').trim()]
   return { ...progress, received }
+}
+
+/**
+ * RECORDING THAT A LANE EMAIL WENT OUT.
+ *
+ * Written AFTER the email is away, never before. If it were written first and
+ * the send then failed, the deal would believe credit had been told and nobody
+ * would ever find out. The other way round sends a duplicate at worst, which a
+ * person can read and ignore.
+ */
+export function withTold(progress: DocProgress, what: string, by: string): DocProgress {
+  const k = String(what ?? '').trim()
+  if (!k) return progress
+  if (progress?.told?.[k]) return progress
+  return { ...progress, told: { ...(progress.told || {}), [k]: { at: now(), by } } }
+}
+
+export function alreadyTold(progress: DocProgress, what: string): boolean {
+  return !!progress?.told?.[String(what ?? '').trim()]
 }
 
 // Only a row somebody added can be removed - a derived row is a fact about the

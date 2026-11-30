@@ -566,6 +566,28 @@ it happens, so credit wears a wait it could not end. This closes that by itself.
 still goes and the card stays where the human put it. Pablo does not reverse a
 person's decision.
 
+### On an ordinary deal, only the second email ever appears
+
+Found 30 November, building it. Not a fault, but not what anyone would guess
+from reading the four lanes, so it is written down here.
+
+Lane 2 has six documents in the index. The portal only ever asks for **two** of
+them: the rental statement and HECS. The other four — rental appraisal, salary
+packaging, the funds-to-complete statements and now shares — are not derived
+from the fact find at all today.
+
+So on a plain PAYG purchase with no investment property and no HECS, **lane 2
+is empty, and an empty lane is complete before it starts.** The moment credit
+critical fills, both conditions are true in the same instant, the swallow rule
+applies, and exactly one email goes — the compliance one.
+
+The first email therefore only ever appears on a deal that has a rental
+statement or a HECS debt on it. Which is right: if there is nothing in lane 2
+to wait for, the file genuinely is ready for compliance, and sending "credit
+critical is in" a second before "ready for compliance" would be noise.
+
+Worth revisiting only if Fabio wants the first email on every deal regardless.
+
 ### When both land at once
 
 **Settled, 30 November.** If Simplify Compliance

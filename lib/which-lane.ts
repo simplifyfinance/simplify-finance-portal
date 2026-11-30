@@ -121,6 +121,23 @@ export type LaneStanding = {
   complete: boolean
 }
 
+// A ROW SOMEBODY TYPED IN BY HAND HAS NO KIND TO LOOK UP.
+//
+// document-progress lets anyone add a document no rule would ever produce. Its
+// key is `added:...` and there is nothing to map. But it does carry the one
+// thing the person had to choose when they added it - whether it is for the
+// lender or for our own file - and those are lanes 3 and 2 exactly. So an
+// added row goes where the person who added it already said it goes.
+export function laneOfItem(item: { key: string; forWhat?: string }): Lane | null {
+  const direct = laneOf(item.key)
+  if (direct) return direct
+  if (kindOf(item.key) === 'added') {
+    if (item.forWhat === 'lodge') return 'lodgement'
+    if (item.forWhat === 'compliance') return 'simplify_compliance'
+  }
+  return null
+}
+
 export type TheLanes = {
   lanes: LaneStanding[]
   unmapped: string[]
@@ -132,16 +149,26 @@ export type TheLanes = {
 // `anyDocuments` exists below.
 export function theLanes(keys: string[], isIn: (key: string) => boolean): TheLanes {
   const list = Array.isArray(keys) ? keys.filter(k => typeof k === 'string' && k !== '') : []
+  return theLanesOf(list.map(key => ({ key })), isIn)
+}
+
+export function theLanesOf(
+  items: { key: string; forWhat?: string }[],
+  isIn: (key: string) => boolean,
+): TheLanes {
+  const list = Array.isArray(items)
+    ? items.filter(i => i && typeof i.key === 'string' && i.key !== '')
+    : []
   const unmapped: string[] = []
   const counts = new Map<Lane, { total: number; inHand: number }>()
   for (const l of LANES) counts.set(l.key, { total: 0, inHand: 0 })
 
-  for (const key of list) {
-    const lane = laneOf(key)
-    if (!lane) { unmapped.push(key); continue }
+  for (const item of list) {
+    const lane = laneOfItem(item)
+    if (!lane) { unmapped.push(item.key); continue }
     const c = counts.get(lane)!
     c.total += 1
-    if (isIn(key)) c.inHand += 1
+    if (isIn(item.key)) c.inHand += 1
   }
 
   return {
