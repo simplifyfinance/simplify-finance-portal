@@ -14,6 +14,7 @@ import { formallyApproved } from '@/lib/document-rules'
 import { nowRowsOf, laterRowsOf , stillOut, cameIn, daysWaiting, isLate, SHOUT_AFTER_DAYS } from '@/lib/documents-outstanding'
 import { requestDocuments } from '@/lib/request-documents'
 import TheFourLanes from './TheFourLanes'
+import WhatWeStillNeed from './WhatWeStillNeed'
 import { laneOfItem, LANES } from '@/lib/which-lane'
 import { banksSeen, accountsPerBank, coveredRows, shortOfPeriod, salaryAccounts,
          expensesAccount, undeclaredBanks, type BanksSeen, type NamedAccount } from '@/lib/statement-cover'
@@ -66,6 +67,13 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
 }) {
   const supabase = createSupabaseBrowser()
   const [open, setOpen] = useState(variant === 'tab')
+  // THE QUESTIONS THE BROKER HAS UNTICKED FOR THIS REQUEST.
+  //
+  // Held here rather than on the deal, exactly as the BC and LO forms held it:
+  // unticking drops a question from ONE ask, it does not say the answer is
+  // known. A dropped one comes back next time, which is where it should be
+  // asked again. See components/WhatWeStillNeed.tsx.
+  const [questionsDropped, setQuestionsDropped] = useState<string[]>([])
   const [progress, setProgress] = useState<DocProgress>(() => progressOf(deal))
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
@@ -394,6 +402,30 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
               collecting documents has run on real deals - Fabio, 30 Nov:
               "leave that there while we test". */}
           {variant === 'tab' && <TheFourLanes deal={deal} />}
+
+          {/* THE QUESTIONS, IN THE SAME PLACE AS THE DOCUMENTS.
+            *
+            * 30 Nov 2026. They used to sit on the BC tab and the Lending
+            * options tab and ride out as prose in those two emails, below the
+            * bit about documents. A busy person skims past them, nothing
+            * records that they did not answer, nothing chases them, and two
+            * weeks later credit asks the same thing. Fabio: the questions go
+            * in the portal with the documents.
+            *
+            * They are the same questions, worked out fresh from the fact find
+            * the way they always were - nothing is stored, so the moment an
+            * answer reaches the record the question disappears by itself.
+            *
+            * STILL ON THE TWO EMAILS FOR NOW. The client page that will ask
+            * them does not exist yet, and the email is currently the only way
+            * anybody is ever asked. They come off BC and LO in the same ship
+            * that gives the client somewhere to answer. */}
+          {variant === 'tab' && (
+            <div className="px-0 pb-1">
+              <WhatWeStillNeed deal={deal} me={me || undefined} dropped={questionsDropped}
+                onDropped={setQuestionsDropped} />
+            </div>
+          )}
 
           {err && (
             <p className="m-4 mb-0 border border-chase-edge bg-chase-bg rounded-[10px] px-4 py-2.5 text-[12.5px] text-chase">
