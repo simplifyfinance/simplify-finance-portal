@@ -75,6 +75,11 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
   // known. A dropped one comes back next time, which is where it should be
   // asked again. See components/WhatWeStillNeed.tsx.
   const [questionsDropped, setQuestionsDropped] = useState<string[]>([])
+  // PRESSED BEFORE A CLIENT IS EVER SENT A LINK. It goes and looks: can the
+  // portal log in to Microsoft, can it open this client's folder, and is the
+  // archive actually inside it. The answer is a sentence, never a stack trace.
+  const [checking, setChecking] = useState(false)
+  const [checked, setChecked] = useState<{ ok: boolean; why: string } | null>(null)
   const [progress, setProgress] = useState<DocProgress>(() => progressOf(deal))
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
@@ -416,9 +421,31 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
           {variant === 'tab' && (() => {
             const land = whereTheyLand(deal?.onedrive_link)
             return land.ok ? (
-              <p className="m-0 px-4 py-2 text-[12.2px] text-muted border-b border-line-soft">
-                Anything the client sends lands in <b className="text-ink">{land.path}</b>
-              </p>
+              <div className="px-4 py-2 border-b border-line-soft flex items-center gap-3 flex-wrap">
+                <p className="m-0 text-[12.2px] text-muted">
+                  Anything the client sends lands in <b className="text-ink">{land.path}</b>
+                </p>
+                <button
+                  onClick={async () => {
+                    setChecking(true); setChecked(null)
+                    try {
+                      const r = await fetch('/api/microsoft-check', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ dealId: deal.id }),
+                      })
+                      const d = await r.json()
+                      setChecked({ ok: !!d.ok, why: String(d.why || '') })
+                    } catch {
+                      setChecked({ ok: false, why: 'The check could not run. Try again.' })
+                    }
+                    setChecking(false)
+                  }}
+                  disabled={checking}
+                  className="ml-auto text-[11.5px] font-[650] text-muted hover:text-ink
+                    border border-line rounded-lg px-2.5 py-[3px] disabled:opacity-40">
+                  {checking ? 'Looking…' : 'Check the folder'}
+                </button>
+              </div>
             ) : (
               <div className="flex gap-2.5 items-start px-4 py-2.5 bg-chase-bg
                 border-y border-chase-edge">
@@ -435,6 +462,14 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
               </div>
             )
           })()}
+
+          {checked && (
+            <p className={`m-0 px-4 py-2.5 text-[12.3px] leading-[1.55] border-b ${checked.ok
+              ? 'bg-done-bg border-done-edge text-done'
+              : 'bg-chase-bg border-chase-edge text-chase'}`}>
+              {checked.why}
+            </p>
+          )}
 
           {/* THE QUESTIONS, IN THE SAME PLACE AS THE DOCUMENTS.
             *
