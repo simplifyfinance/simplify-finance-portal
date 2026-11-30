@@ -34,6 +34,11 @@ const NOT_TO_A_CLIENT: Record<string, string> = {
   'app/api/reassign-credit-officer/route.ts': 'tells our staff a deal moved to them',
   'app/api/reassign-compliance-pack/route.ts': 'tells our own staff the compliance pack moved to them; no client is ever on it',
   'app/api/docs-received/route.ts': 'tells our staff to file documents; internal',
+  // A LANE FILLED AND CREDIT IS TOLD, WITH THE BROKER COPIED. Two of us, about
+  // our own work. The client never sees it and is never told it exists - all it
+  // says is that their documents are in, which they already know because they
+  // sent them. 30 Nov 2026.
+  'app/api/lane-check/route.ts': 'tells the credit assessor a lane of documents is complete; internal',
   'app/api/invite-user/route.ts': 'invites a staff member to the portal; no deal exists',
   'app/api/2fa/send/route.ts': 'the sign-in code, to one of us; no deal exists',
   // GOES TO A ROBOT, NOT A PERSON. The valuations bot reads a plain-text block

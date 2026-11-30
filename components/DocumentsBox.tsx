@@ -214,6 +214,23 @@ export default function DocumentsBox({ deal, me, onUpdated, footer }: {
     // What actually landed, which now includes anybody else's ticks.
     setProgress(next)
     onUpdated?.({ document_progress: next })
+
+    // A LANE MAY HAVE JUST FILLED.
+    //
+    // Nobody has to notice the last document landed any more. The route works
+    // out where the four lanes stand and, if one has just filled, tells the
+    // credit assessor and moves the card. Almost every call does nothing, which
+    // is why it is asked after every change rather than only after the ones
+    // that look interesting.
+    //
+    // Deliberately not awaited and deliberately silent. A tick is a tick: an
+    // email that could not go out must never make the tick look like it failed,
+    // and the next change tries again anyway.
+    fetch('/api/lane-check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dealId: deal.id }),
+    }).catch(() => {})
   }
 
   const toggle = (r: DocRow) => save(cur => withTick(cur, r.key, !r.ticked, who), r.key)

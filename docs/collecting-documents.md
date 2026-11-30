@@ -598,6 +598,54 @@ minute apart about the same deal.
 
 ---
 
+## THE THREE DOORS, AND THE BUTTON THAT GOES
+
+Fabio, 30 November 2026, stopping me mid-build when I started wiring the lanes
+into the existing "Docs received" button. Worth writing down exactly, because I
+had just spent half an hour reading the wrong half of the portal.
+
+**What that button actually is.** It is a relay to another CRM. Press it and it
+emails a team member, who goes to SalesTrekker, invites the client to
+SalesTrekker's portal, chases them there, waits for the documents to arrive
+there, labels them, and comes back here to say they are in. The thirty-minute
+delay before the credit assessor is told exists because a human is renaming
+files in OneDrive in between.
+
+**All of that is what this project deletes.** Not improves - deletes. The
+button goes. The delay goes with it, because the renaming it was waiting for
+takes Pablo seconds. The assessor email it sends goes too, replaced by the lane
+emails. Nothing in the current way of collecting documents survives.
+
+### What replaces it
+
+The Documents tab, and three ways a document can arrive:
+
+1. **The client uploads it** through the link we send them. The ordinary path.
+2. **The client emails it to somebody**, who forwards it to Pablo. This happens
+   and will keep happening - we ask for a link and some people reply to the
+   last email instead. Pablo relabels it, files it, and **marks the item
+   received in the portal itself.**
+3. **Somebody ticks it by hand** on the Documents tab. "Yes, we have that, it
+   came in by email." The escape hatch, and it must never be taken away.
+
+### One record, three doors
+
+Whichever door a document comes through, exactly one thing happens: the item is
+marked received against its key, in `document_progress.received`, which the
+portal has stored since 28 October. Only `by` differs - a person's name, the
+portal, or Pablo.
+
+That is what makes the rest of this buildable. **The lanes watch one thing.**
+They do not know or care which door a document came through, so a client upload,
+a forwarded email and a human tick all fill a lane identically, and none of the
+three needs its own copy of the rules about who gets told.
+
+It also means Pablo writes into the portal rather than only reading from it -
+which is the first time anything in this design does, and the reason the
+mailbox job in this file is about scoping rather than convenience.
+
+---
+
 ## GIVING PABLO THE MAILBOX
 
 Not today — this belongs with step 8. Written down so it is not rediscovered.
