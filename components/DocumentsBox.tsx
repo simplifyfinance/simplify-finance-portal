@@ -13,6 +13,8 @@ import { rowsFor, tickedCount, toRequest, withTick, withAdded, withoutAdded, wit
 import { formallyApproved } from '@/lib/document-rules'
 import { nowRowsOf, laterRowsOf , stillOut, cameIn, daysWaiting, isLate, SHOUT_AFTER_DAYS } from '@/lib/documents-outstanding'
 import { requestDocuments } from '@/lib/request-documents'
+import TheFourLanes from './TheFourLanes'
+import { laneOfItem, LANES } from '@/lib/which-lane'
 import { banksSeen, accountsPerBank, coveredRows, shortOfPeriod, salaryAccounts,
          expensesAccount, undeclaredBanks, type BanksSeen, type NamedAccount } from '@/lib/statement-cover'
 
@@ -339,6 +341,13 @@ export default function DocumentsBox({ deal, me, onUpdated, footer }: {
 
       {open && (
         <div className="border-t border-[var(--color-line-soft)]">
+          {/* WHAT IS HOLDING THIS DEAL, BEFORE ANYTHING ELSE. The counts above
+              say how many are in; this says whether that matters. Nine of
+              sixteen with no payslip is a deal going nowhere, and the same
+              nine with every credit document in is a deal that should already
+              be with credit. */}
+          <TheFourLanes deal={deal} />
+
           {err && (
             <p className="m-4 mb-0 border border-chase-edge bg-chase-bg rounded-[10px] px-4 py-2.5 text-[12.5px] text-chase">
               {err}
@@ -516,6 +525,16 @@ export default function DocumentsBox({ deal, me, onUpdated, footer }: {
                       : r.ticked ? 'text-ink font-medium' : 'text-[var(--color-muted)]'}`}>
                       {r.label}
                       {r.detail && <span className="font-normal text-faint"> — {r.detail}</span>}
+                      {/* WHICH LANE IT IS IN. Without this, "still outstanding"
+                          tells you nothing about whether the row is holding the
+                          deal up today or whether settlements will chase it in
+                          six weeks. Quiet by design - it is a label, not news. */}
+                      {laneOfItem(r) && (
+                        <span className="ml-2 align-middle text-[10.2px] font-bold tracking-[0.03em]
+                          rounded-[5px] px-[6px] py-[1px] bg-page text-faint border border-line whitespace-nowrap">
+                          {LANES.find(l => l.key === laneOfItem(r))!.label}
+                        </span>
+                      )}
                     </div>
                     {(whyOnTheList(r) || r.decidedBy || r.requestedAt || covered.has(r.key)) && (
                       <div className="text-[11.5px] text-faint mt-[1px]">
