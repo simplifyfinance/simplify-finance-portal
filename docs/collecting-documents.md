@@ -598,6 +598,84 @@ minute apart about the same deal.
 
 ---
 
+## SETTLED ON 30 NOVEMBER, IN ONE PLACE
+
+Everything decided in the session that built the lanes and the tab. Written
+here because a decision that is not written down did not happen.
+
+### What replaces what, and when
+
+| | |
+|---|---|
+| **Documents, old way** | The right-hand panel, Request, the SalesTrekker round trip. **Stays, untouched, until Fabio says delete.** Both ways run side by side while the new one is tried on real deals. |
+| **Questions, old way** | **Replaced now.** Off the BC tab, off the Lending options tab, off both emails. Links already sent keep working; no new ones are issued. |
+
+The old `/answers` page is an **open link** - anyone holding it is in, with no
+code. That is the thing being replaced, not the thing to build on. What is
+reused from it is the plumbing only: working out which questions are still
+outstanding, and writing an answer back onto the deal. Both already tested.
+
+### The client's page
+
+One link. A code. **Everything behind the code** - questions and documents on
+the same page. Questions first, one at a time, press Next, each saying why it
+is being asked. Then the documents.
+
+Built from `upload-on-a-phone.html` and `questions-on-the-page.html`, the two
+mocks Fabio signed off, read from the files rather than from memory. 30 Nov,
+after I rebuilt a client view from scratch and he caught it: *"Did you change
+the mock???? That wasn't what we agreed."*
+
+### The link's life
+
+| | |
+|---|---|
+| Open for | **60 days** from the day it is sent |
+| Closes | **14 days** after everything is in - and reopens by itself if we send something back |
+| Extending | adds **30 days to the date it already had**, not to today. The client's link never changes: no new email, no new address to hunt for |
+| The team is warned | **5 business days** before it closes, if anything is still missing |
+| The code | **10 minutes**, 5 tries, at most 5 codes an hour |
+| Remember this phone | **30 days**, the client's own choice on the code screen |
+
+Every one of those is a setting, not a number in the code. Change 60 to 90 and
+every open link moves.
+
+### Where the documents land
+
+The team pastes the **client folder**, exactly as they do today. The portal goes
+one level in to **Other file archive**, the same subfolder in every client
+folder, and prints what it resolved to on the screen before anything is sent.
+
+**It will LOOK for that subfolder rather than assume it.** Fabio, 30 Nov, asked
+whether appending to the end would actually work - and the honest answer is that
+nothing has been near a real folder yet. So the upload opens the client folder,
+finds "Other file archive", and says so. If it is not there, nothing is sent. It
+gets tested on one real deal before any client sees a link; if looking does not
+work, the team pastes the archive folder directly and that is a setting rather
+than a rebuild.
+
+**No folder linked, no link can be sent.** The button is off and says why.
+
+**And a warning for launch day: "Copy link" does not work.** It gives an opaque
+sharing address with no folder name anywhere in it. The team must copy the
+address out of the address bar. The portal refuses a sharing link rather than
+guessing, because a guess puts one client's payslips in another client's folder.
+
+### Brands
+
+Simplify or Navigate, from the broker on the deal - band colour, accent, logo,
+licence number and website. Nothing else on the page moves.
+
+Navigate has **no website recorded**, so its footer currently prints no web
+address. Either one goes into `settings.brands` or Navigate's footer carries
+none.
+
+**The word ONE never appears** on a page, in an email, or in a footer. It is the
+name of the portal, not of the business. It lives in the address and nowhere
+else: `one.simplifyfinance.com.au`, confirmed for Navigate clients too.
+
+---
+
 ## THE THREE DOORS, AND THE BUTTON THAT GOES
 
 Fabio, 30 November 2026, stopping me mid-build when I started wiring the lanes
