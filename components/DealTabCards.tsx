@@ -1,5 +1,5 @@
 'use client'
-import { FileText, LineChart, Calculator, Home, ShieldCheck, History } from 'lucide-react'
+import { FileText, LineChart, Calculator, Home, ShieldCheck, History, FolderCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createSupabaseBrowser } from '@/lib/supabase-browser'
 import { dealBeads, getWaitingOnLabel } from '@/lib/deal-status'
@@ -20,7 +20,7 @@ import { stageSince, stageAge } from '@/lib/deal-age'
 
 const ICON: Record<string, any> = {
   FactFind: FileText, Statements: LineChart, BC: Calculator, LO: Home, Compliance: ShieldCheck,
-  FileNotes: History,
+  Documents: FolderCheck, FileNotes: History,
 }
 
 // Which bead speaks for which tab. Statements is deliberately absent.
@@ -38,6 +38,16 @@ export const DEAL_TABS = [
   { key: 'BC', label: 'BC — Borrowing capacity' },
   { key: 'LO', label: 'Lending options' },
   { key: 'Compliance', label: 'Compliance' },
+  // THE SEVENTH, 30 Nov 2026, and the one that ends the SalesTrekker round
+  // trip. Documents had a box in the right-hand column, three hundred pixels
+  // wide, behind a Show button. Fabio: "I just want the fucking Documents tab.
+  // You press the Documents tab." It is the same component as that box - see
+  // the variant prop on DocumentsBox - grouped into the four lanes instead of
+  // by person, at a width the list actually fits in.
+  //
+  // It sits between Compliance and File notes because that is the order the
+  // work happens in, and because File notes is where people go last.
+  { key: 'Documents', label: 'Documents' },
   // THE SIXTH, 29 Oct 2026. Catherine, item 6: a record of our conversations
   // with a client. It is the File update log full screen - the same rows, not a
   // second store - with room to read a year of them and an export for an audit.
@@ -81,7 +91,7 @@ export default function DealTabCards({ deal, stage, onPick }: {
   // The tiles stretch to the same height too, so a two-line name no longer
   // leaves the tile beside it short.
   return (
-    <div className="grid grid-cols-6 items-stretch gap-2.5 mb-2.5 max-[1300px]:grid-cols-4 max-[1100px]:grid-cols-3 max-[700px]:grid-cols-2">
+    <div className="grid grid-cols-7 items-stretch gap-2.5 mb-2.5 max-[1300px]:grid-cols-4 max-[1100px]:grid-cols-3 max-[700px]:grid-cols-2">
       {tabs.map(({ key, label }) => {
         const Icon = ICON[key]
         const bead = BEAD[key] ? beads.find(b => b.key === BEAD[key]) : undefined

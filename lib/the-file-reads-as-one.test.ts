@@ -61,14 +61,16 @@ describe('the sixth tab', () => {
     expect(PAGE).toContain("stage === 'FileNotes'")
   })
 
-  it('the row of cards fits all six, and nothing else', () => {
-    // Six tabs in a five-column grid puts one on a line of its own.
+  it('the row of cards fits all seven, and nothing else', () => {
+    // A tab in a grid one column short puts it on a line of its own.
     //
     // 16 Nov 2026: it used to be six columns PLUS a seventh at 1.45fr, held
     // for the Next action box that sat beside them. That box came off, and
     // its column stayed behind as a gap on the right. Fabio: "that blank hole
     // on the right is useless lost space."
-    expect(CARDS).toContain('grid-cols-6')
+    //
+    // 30 Nov 2026: seven, because Documents became a tab of its own.
+    expect(CARDS).toContain('grid-cols-7')
     expect(CARDS, 'the seventh column is back, and nothing lives in it')
       .not.toContain('minmax(0,1.45fr)')
   })

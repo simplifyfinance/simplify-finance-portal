@@ -38,16 +38,34 @@ const TICK = (
   </svg>
 )
 
-export default function DocumentsBox({ deal, me, onUpdated, footer }: {
+export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'panel' }: {
   deal: any
   // The same shape the deal page hands DealAlerts and FileNotes.
   me?: { id: string | null; name: string } | null
   onUpdated?: (patch: any) => void
   /** Drawn at the foot of the box - Build a PDF. */
   footer?: React.ReactNode
+  /**
+   * TWO LAYOUTS, ONE COMPONENT, AND THAT IS THE WHOLE POINT.
+   *
+   * 'panel' is the box on the right of the deal page, exactly as it has always
+   * been. 'tab' is the Documents tab: never collapsed, and the list grouped
+   * into the four lanes instead of by person.
+   *
+   * Both run while the new way of collecting documents is tried against the old
+   * one - Fabio, 30 Nov: leave the right-hand box there while the tab is tested
+   * on real deals, and disconnect the current process only once it has worked.
+   *
+   * A SECOND COPY OF THIS COMPONENT WOULD HAVE BEEN EASIER AND WRONG. Request,
+   * chase, tick, untick, add, defer and the whole received record live here. Two
+   * copies drift the first time one of them is fixed, and the deal would then
+   * say two different things about the same document depending which screen you
+   * were on.
+   */
+  variant?: 'panel' | 'tab'
 }) {
   const supabase = createSupabaseBrowser()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(variant === 'tab')
   const [progress, setProgress] = useState<DocProgress>(() => progressOf(deal))
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
@@ -109,8 +127,35 @@ export default function DocumentsBox({ deal, me, onUpdated, footer }: {
   const extras = useMemo(
     () => extrasNotAlreadyListed([...nowRows, ...laterRows].map(r => r.label)),
     [nowRows, laterRows])
-  const groups = useMemo(() => groupedDocuments(nowRows as any), [nowRows]) as
-    { key: string; label: string; items: DocRow[] }[]
+  // GROUPED BY PERSON IN THE PANEL, BY LANE ON THE TAB.
+  //
+  // The lanes are the thing somebody opening the tab wants: is credit critical
+  // done, and if not what is left. Grouped this way the headings say it without
+  // a progress bar, a percentage or a pill anywhere on the screen.
+  //
+  // An empty lane is left out rather than headed "0 of 0", which reads like a
+  // fault and is not one. A row with no lane - one somebody typed in by hand
+  // that carries no hint of what it is for - lands in "Anything else" rather
+  // than disappearing.
+  const groups = useMemo(() => {
+    if (variant !== 'tab') {
+      return groupedDocuments(nowRows as any) as { key: string; label: string; items: DocRow[] }[]
+    }
+    const out: { key: string; label: string; items: DocRow[] }[] = []
+    for (const [i, l] of LANES.entries()) {
+      const items = (nowRows as DocRow[]).filter(r => laneOfItem(r) === l.key)
+      if (!items.length) continue
+      const inHand = items.filter(r => !!r.receivedAt).length
+      out.push({
+        key: l.key,
+        label: `${i + 1} · ${l.label} — ${inHand === items.length ? 'all in' : `${inHand} of ${items.length} in`}`,
+        items,
+      })
+    }
+    const rest = (nowRows as DocRow[]).filter(r => !laneOfItem(r))
+    if (rest.length) out.push({ key: 'rest', label: 'Anything else', items: rest })
+    return out
+  }, [nowRows, variant])
 
   // A covered row goes quiet, but is NEVER hidden and never untickable. A wrong
   // guess about a bank should cost a glance, not a document.
@@ -272,9 +317,12 @@ export default function DocumentsBox({ deal, me, onUpdated, footer }: {
                  strokeLinecap="round" strokeLinejoin="round">
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></svg>}
       actions={<>
-        <button onClick={() => setOpen(o => !o)}
-          aria-label={open ? 'Hide documents' : 'Show documents'}
-          className="text-[11px] font-[650] text-muted hover:text-ink">{open ? 'Hide' : 'Show'}</button>
+        {/* The tab IS the documents, so there is nothing to hide it behind. */}
+        {variant === 'panel' && (
+          <button onClick={() => setOpen(o => !o)}
+            aria-label={open ? 'Hide documents' : 'Show documents'}
+            className="text-[11px] font-[650] text-muted hover:text-ink">{open ? 'Hide' : 'Show'}</button>
+        )}
         {/* THE ONE THING YOU CAME TO THIS BOX TO DO, in the box's own colour
             and in its head - deal-page-stages.html. Fabio, 17 Nov 2026: "the
             blue button that says request from the client... it should be a
@@ -341,12 +389,11 @@ export default function DocumentsBox({ deal, me, onUpdated, footer }: {
 
       {open && (
         <div className="border-t border-[var(--color-line-soft)]">
-          {/* WHAT IS HOLDING THIS DEAL, BEFORE ANYTHING ELSE. The counts above
-              say how many are in; this says whether that matters. Nine of
-              sixteen with no payslip is a deal going nowhere, and the same
-              nine with every credit document in is a deal that should already
-              be with credit. */}
-          <TheFourLanes deal={deal} />
+          {/* THE LINE SAYING WHETHER CREDIT HAS BEEN TOLD. Only on the tab.
+              The right-hand panel stays exactly as it was until the new way of
+              collecting documents has run on real deals - Fabio, 30 Nov:
+              "leave that there while we test". */}
+          {variant === 'tab' && <TheFourLanes deal={deal} />}
 
           {err && (
             <p className="m-4 mb-0 border border-chase-edge bg-chase-bg rounded-[10px] px-4 py-2.5 text-[12.5px] text-chase">
@@ -525,16 +572,6 @@ export default function DocumentsBox({ deal, me, onUpdated, footer }: {
                       : r.ticked ? 'text-ink font-medium' : 'text-[var(--color-muted)]'}`}>
                       {r.label}
                       {r.detail && <span className="font-normal text-faint"> — {r.detail}</span>}
-                      {/* WHICH LANE IT IS IN. Without this, "still outstanding"
-                          tells you nothing about whether the row is holding the
-                          deal up today or whether settlements will chase it in
-                          six weeks. Quiet by design - it is a label, not news. */}
-                      {laneOfItem(r) && (
-                        <span className="ml-2 align-middle text-[10.2px] font-bold tracking-[0.03em]
-                          rounded-[5px] px-[6px] py-[1px] bg-page text-faint border border-line whitespace-nowrap">
-                          {LANES.find(l => l.key === laneOfItem(r))!.label}
-                        </span>
-                      )}
                     </div>
                     {(whyOnTheList(r) || r.decidedBy || r.requestedAt || covered.has(r.key)) && (
                       <div className="text-[11.5px] text-faint mt-[1px]">

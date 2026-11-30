@@ -64,7 +64,11 @@ describe('they come first, in Fabio’s order', () => {
     // fault as a name that is a prefix of another name, and the fix is to say
     // which one: the box takes dealId as its first prop, the tab takes notes.
     const update = at('<FileNotes dealId=')
-    const docs = at('<DocumentsBox')
+    // AND IT HAPPENED AGAIN, 30 Nov 2026, exactly as the note above predicted.
+    // Documents became a tab, so <DocumentsBox variant="tab"> is now drawn
+    // further up the page and matched this first. Nothing had moved. The box on
+    // the right is the one that takes `deal` as its first prop.
+    const docs = at('<DocumentsBox deal=')
     const pdfs = at('<DealDocuments')
     const links = at('<DealLinks')
     for (const [n, i] of Object.entries({ needs, sales, update, docs, pdfs, links })) {

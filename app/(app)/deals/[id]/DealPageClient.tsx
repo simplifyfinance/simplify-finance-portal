@@ -968,6 +968,14 @@ export default function DealPageClient({ deal, initialStage, userRole }: { deal:
           {stage === 'Compliance' && <ComplianceForm whoElseHere={whoElseHere} me={me} deal={dealData} onSaveStatus={setSaveStatus}
             onDataChange={(data: any) => setDealData((prev: any) => ({ ...prev, compliance_data: data }))}
             onDealPatched={(patch: any) => setDealData((prev: any) => ({ ...prev, ...patch }))} />}
+          {/* THE SAME COMPONENT AS THE BOX ON THE RIGHT, in its other layout.
+              Not a copy: request, chase, tick and the received record live in
+              one place, so the tab and the box can never disagree about a
+              document. The box stays where it is until the new way has
+              collected documents on real deals. */}
+          {stage === 'Documents' && <DocumentsBox variant="tab" deal={dealData} me={me}
+            onUpdated={(patch: any) => { setDealData((prev: any) => ({ ...prev, ...patch }))
+              setDocumentsVersion(v => v + 1) }} />}
           {/* THE SAME `notes` THE RAIL IS HANDED, two lines down. One load, one
               array, two screens - so the tab and the box cannot show different
               things, and opening the tab costs nothing. */}
