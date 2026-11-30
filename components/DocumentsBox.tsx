@@ -15,6 +15,7 @@ import { nowRowsOf, laterRowsOf , stillOut, cameIn, daysWaiting, isLate, SHOUT_A
 import { requestDocuments } from '@/lib/request-documents'
 import TheFourLanes from './TheFourLanes'
 import WhatWeStillNeed from './WhatWeStillNeed'
+import { whereTheyLand } from '@/lib/where-the-documents-land'
 import { laneOfItem, LANES } from '@/lib/which-lane'
 import { banksSeen, accountsPerBank, coveredRows, shortOfPeriod, salaryAccounts,
          expensesAccount, undeclaredBanks, type BanksSeen, type NamedAccount } from '@/lib/statement-cover'
@@ -402,6 +403,38 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
               collecting documents has run on real deals - Fabio, 30 Nov:
               "leave that there while we test". */}
           {variant === 'tab' && <TheFourLanes deal={deal} />}
+
+          {/* WHERE THEY WILL LAND, ON THE SCREEN THAT SENDS FOR THEM.
+            *
+            * The Links panel says it too, but somebody about to ask a client
+            * for twelve documents is standing here, not over there. A deal with
+            * no folder linked has nowhere to put anything a client sends, and
+            * that has to be visible before the asking rather than after.
+            *
+            * No button yet. The client's link is the next piece of work, and a
+            * button that does nothing is worse than no button. */}
+          {variant === 'tab' && (() => {
+            const land = whereTheyLand(deal?.onedrive_link)
+            return land.ok ? (
+              <p className="m-0 px-4 py-2 text-[12.2px] text-muted border-b border-line-soft">
+                Anything the client sends lands in <b className="text-ink">{land.path}</b>
+              </p>
+            ) : (
+              <div className="flex gap-2.5 items-start px-4 py-2.5 bg-chase-bg
+                border-y border-chase-edge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                  strokeLinecap="round" strokeLinejoin="round"
+                  className="w-[15px] h-[15px] text-chase flex-none mt-[3px]">
+                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                  <path d="M12 9v4" /><path d="M12 17h.01" />
+                </svg>
+                <p className="m-0 text-[12.3px] leading-[1.55] text-body">
+                  <b className="text-chase">The client cannot be sent a link yet.</b>{' '}
+                  {land.why}
+                </p>
+              </div>
+            )
+          })()}
 
           {/* THE QUESTIONS, IN THE SAME PLACE AS THE DOCUMENTS.
             *

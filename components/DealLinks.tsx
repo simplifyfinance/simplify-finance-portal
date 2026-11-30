@@ -4,6 +4,7 @@ import { Bubble } from '@/components/TheBubble'
 import { useState } from 'react'
 import { createSupabaseBrowser } from '@/lib/supabase-browser'
 import { checkedWrite } from '@/lib/checked-write'
+import { whereTheyLand } from '@/lib/where-the-documents-land'
 
 // SALESTREKKER & LINKS, IN THE RAIL.
 //
@@ -116,6 +117,29 @@ export default function DealLinks({ deal, onUpdated }: {
                   </button>
                 )}
               </div>
+
+              {/* WHAT THIS LINK ACTUALLY MEANS NOW, said on the screen.
+                *
+                * 30 Nov 2026. The team pastes the client folder, as they always
+                * have, and the portal goes one level in to "Other file archive".
+                * Asking them to paste the subfolder instead would be one line of
+                * training and silently wrong forever if anybody forgot - so
+                * instead it prints where it landed, before a single file moves.
+                * Nobody has to remember the rule; they can read the answer.
+                *
+                * See lib/where-the-documents-land.ts. */}
+              {r.key === 'onedrive_link' && r.value && editing !== r.key && (() => {
+                const land = whereTheyLand(r.value)
+                return land.ok ? (
+                  <p className="m-0 mt-[3px] mb-1 text-[11.3px] leading-[1.5] text-muted">
+                    Documents land in <b className="text-ink">{land.path}</b>
+                  </p>
+                ) : (
+                  <p className="m-0 mt-[3px] mb-1 text-[11.3px] leading-[1.5] text-chase">
+                    {land.why}
+                  </p>
+                )
+              })()}
 
               {editing === r.key && (
                 <input autoFocus className={box} value={draft} placeholder={r.placeholder}
