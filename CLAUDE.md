@@ -172,6 +172,47 @@ security in `docs/the-security-audit.md`, anything outstanding in
 the build - see `lib/one-house-one-answer.test.ts` and
 `lib/no-silent-thousand.test.ts`.
 
+## The Documents tab is never locked
+
+Not at any stage. Not ever. 30 November 2026, Fabio, after finding it inside the
+lock: *"never lock. Remember, we're going to add documents all the way to
+settlement. That documents tab is to stay open at all times. Always and
+always."*
+
+The reason it matters more than it sounds: `TabLock` works by wrapping a tab in
+a real `<fieldset disabled>`, which switches off every tick box and every button
+inside it once a deal is lodged. The fourth lane of documents — SFG compliance —
+is chased by the settlements team **after** lodgement, and documents keep
+arriving right up to settlement. A locked Documents tab makes that lane
+impossible to finish, and a client sending a settlement document would have it
+land with nobody able to mark it in.
+
+It is rendered outside `TabLock` on the deal page, not inside it with an
+exception, because an exception inside TabLock is one tidy-up away from being
+lost. `lib/documents-is-never-locked.test.ts` fails the ship if it moves back.
+
+## Where a client's documents land
+
+The team pastes the **client folder** address into the Links panel, exactly as
+they do today. Nothing about what they do changes.
+
+The portal goes one level in by itself, to **Other file archive**, which is the
+same subfolder in every client folder. Documents land there, never in the client
+folder above it.
+
+Asking the team to paste the subfolder link instead was considered and rejected
+on 30 November: same field, same button, a different meaning, and every address
+already pasted would silently become the wrong one. A link nobody can see is
+wrong is worse than no link.
+
+So the screen shows what it resolved to — "documents will land in John Smith /
+Other file archive" — under the field, before anything is sent. Nobody has to
+remember; they can see it.
+
+**And the client's link cannot be sent until that folder is linked.** Request
+stays off and says why. A client uploading five documents with nowhere to put
+them is a mess unpicked by hand.
+
 ## Working style
 
 - One terminal command per message. A fenced block is always a runnable command and

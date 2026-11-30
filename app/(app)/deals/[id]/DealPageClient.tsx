@@ -953,6 +953,28 @@ export default function DealPageClient({ deal, initialStage, userRole }: { deal:
       <Bubble tone={TAB_TONE[stage] || 'info'}
         title={tabs.find(t => t.key === stage)?.label || stage}
         icon={TAB_ICON[stage] || TAB_ICON.BC}>
+      {/* THE DOCUMENTS TAB IS NEVER LOCKED. NOT AT ANY STAGE. NOT EVER.
+          *
+          * 30 Nov 2026, Fabio, after finding it inside the lock: "never lock.
+          * Remember, we're going to add documents all the way to settlement.
+          * That documents tab is to stay open at all times. Always and always."
+          *
+          * It is not a preference. TabLock works by putting a real
+          * <fieldset disabled> around everything, which switches off every tick
+          * box and every button inside it - and the fourth lane of documents,
+          * SFG compliance, is chased by the settlements team AFTER lodgement.
+          * A locked Documents tab makes that lane impossible to finish, and a
+          * client who sends a settlement document would have it arrive with
+          * nobody able to mark it in.
+          *
+          * So it is rendered here, outside the lock, rather than inside it with
+          * an exception - because an exception inside TabLock is one refactor
+          * away from being lost. See CLAUDE.md. */}
+      {stage === 'Documents' ? (
+        <DocumentsBox variant="tab" deal={dealData} me={me}
+          onUpdated={(patch: any) => { setDealData((prev: any) => ({ ...prev, ...patch }))
+            setDocumentsVersion(v => v + 1) }} />
+      ) : (
       <TabLock locked={isLocked(dealData) && !dealUnlocked}
         lodged={isLocked(dealData)}
         onRelock={() => { setDealUnlocked(false); forgetUnlock(dealData.id) }}
@@ -968,14 +990,6 @@ export default function DealPageClient({ deal, initialStage, userRole }: { deal:
           {stage === 'Compliance' && <ComplianceForm whoElseHere={whoElseHere} me={me} deal={dealData} onSaveStatus={setSaveStatus}
             onDataChange={(data: any) => setDealData((prev: any) => ({ ...prev, compliance_data: data }))}
             onDealPatched={(patch: any) => setDealData((prev: any) => ({ ...prev, ...patch }))} />}
-          {/* THE SAME COMPONENT AS THE BOX ON THE RIGHT, in its other layout.
-              Not a copy: request, chase, tick and the received record live in
-              one place, so the tab and the box can never disagree about a
-              document. The box stays where it is until the new way has
-              collected documents on real deals. */}
-          {stage === 'Documents' && <DocumentsBox variant="tab" deal={dealData} me={me}
-            onUpdated={(patch: any) => { setDealData((prev: any) => ({ ...prev, ...patch }))
-              setDocumentsVersion(v => v + 1) }} />}
           {/* THE SAME `notes` THE RAIL IS HANDED, two lines down. One load, one
               array, two screens - so the tab and the box cannot show different
               things, and opening the tab costs nothing. */}
@@ -983,6 +997,7 @@ export default function DealPageClient({ deal, initialStage, userRole }: { deal:
             dealName={dealData.deal_name} />}
         </TabBoundary>
       </TabLock>
+      )}
       </Bubble>
         </div>
 
