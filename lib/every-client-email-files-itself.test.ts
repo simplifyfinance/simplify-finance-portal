@@ -41,6 +41,14 @@ const NOT_TO_A_CLIENT: Record<string, string> = {
   'app/api/lane-check/route.ts': 'tells the credit assessor a lane of documents is complete; internal',
   'app/api/invite-user/route.ts': 'invites a staff member to the portal; no deal exists',
   'app/api/2fa/send/route.ts': 'the sign-in code, to one of us; no deal exists',
+  // A CLIENT DOES RECEIVE THIS ONE, AND IT STILL MUST NOT BE FILED.
+  //
+  // 30 Nov 2026. Six digits to open their documents page. It is not about the
+  // deal - it carries no figure, no lender, no property, not even a link - and
+  // a code sitting in a SalesTrekker card is a code anybody who can open that
+  // card could use to read the client's paperwork. The whole point of having
+  // an address AND a code is that they travel separately.
+  'lib/the-code-email.ts': 'the six digit code to open a documents page; not about the deal, and filing it would be a way in',
   // GOES TO A ROBOT, NOT A PERSON. The valuations bot reads a plain-text block
   // of Key: Value lines and orders in CoreLogic - see
   // docs/CRM_valuation_email_spec.md. The client is never on it and never

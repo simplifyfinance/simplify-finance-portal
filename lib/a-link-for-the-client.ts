@@ -73,9 +73,20 @@ export async function findTheLink(token: any, now = new Date()): Promise<LinkLoo
   return { ok: true, link }
 }
 
-// ONE LINK EACH, NOT ONE BETWEEN THEM. Two applicants get their own address,
-// their own code and their own list - so a joint client is never reading
-// somebody else's paperwork, and "John sent his licence" is a fact about John.
+// TWO DOORS, ONE ROOM.
+//
+// Each applicant gets their own address and their own code, so each one proves
+// who they are on their own phone. What they walk into is the SAME list: every
+// document the deal is waiting on, whoever it belongs to.
+//
+// Fabio, 30 Nov, correcting me when I wrote the opposite: "2 applicants one
+// link each sharing docs so they help each other." A couple sorting out a loan
+// do it together at the kitchen table. One of them finds the rates notice, the
+// other photographs the licences, and neither should be told that a document
+// is not theirs to send.
+//
+// What stays per person is only who was at the door - so "John sent the
+// licence" is still a fact about John, and the record says who uploaded what.
 export async function makeTheLink(args: {
   dealId: string
   applicantId: string
