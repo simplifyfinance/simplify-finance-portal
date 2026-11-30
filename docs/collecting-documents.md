@@ -198,6 +198,26 @@ client's reminder says so and the broker gets an email naming what is out. Once,
 not daily. To the office inbox when there is no broker on the deal — a parked
 deal often has none, and that is exactly when it falls into a gap.
 
+**The interval is a setting.** Fabio, 30 Nov: "add settings section so we can
+change rule of 7 days chasing a client". Seven days is the default, not a law.
+
+- **It is read when the reminder falls due, never kept on the deal.** Change it
+  to five and every open deal moves to five, including links sent last month.
+  That is what Fabio expects and the opposite of baking it in when the link was
+  made.
+- **Floor of 2 days.** Daily is not chasing, it is spam, and a client who stops
+  opening the email costs you the thing the setting exists for.
+- **Ceiling of 14.** Beyond a fortnight it is not a reminder.
+- **An empty settings row gives the defaults**, and `theTimings()` is the one
+  place that decides what is allowed. The first version of that function read
+  `Number(null)` as 0 and dragged it up to the floor, so a blank Settings page
+  would have chased every client every **two** days and nobody would have found
+  it for a fortnight. Caught by its own test before it ever ran.
+
+Everything else with a number in it moves to the same place: how long the link
+lives, how long after everything is in it closes, what Extend adds, the warning
+window, how long a phone is remembered, how long a code lasts.
+
 ---
 
 ## WHO GETS TOLD, AND WHEN
@@ -335,6 +355,103 @@ adds in Settings is safe too, and nobody will think about that one either.
 branding on the page is enough. Considered and declined: a neutral domain, and a
 domain per brand. Worth knowing that **Navigate has no website recorded at all**,
 so its emails currently print no web address.
+
+---
+
+## THE BOT IS AN EMAIL CORRESPONDENT, NOT A SCREEN
+
+Fabio, 30 Nov, after seeing a version with buttons on it: **"I don't want
+buttons. I email it, the bot acknowledges it and we are done. No buttons, the
+team never uses it."**
+
+That is the single most useful thing he said about it. The team lives in email.
+So the bot lives in email, and **there is nothing to open, nothing to press and
+no screen to visit.**
+
+It works from **admin@simplifyfinance.com.au** — the account Pablo already signs
+in as, so nothing new to set up.
+
+### Its three jobs, not one
+
+1. **Is this file what it claims to be.**
+2. **Is it good enough** — six months and not three, two consecutive payslips,
+   a licence that has not expired, not page 2 of 4.
+3. **Given everything on this deal, what would a careful person ask for next.**
+
+The third is worth the most and nothing does it today. In the worked example it
+spotted a second CBA account on the fact find that nobody had asked for a
+statement on, and a salary sacrifice on a payslip that needed the super
+statement to make sense.
+
+### The shape of a conversation
+
+- Documents land → it emails **the broker or credit officer on that deal**, by
+  name. Not a shared inbox that everybody assumes somebody else is reading.
+- They reply in **plain English**. "yes", "ask for both", "that's fine, leave
+  it", "wrong client". No syntax, nothing to learn, nothing to get wrong.
+- It does it and says so.
+
+**And it argues, once, politely.** In the worked example Kylie said CBA when she
+meant Angle Finance — the ordinary mistake somebody makes at 9:34 in the
+morning. A bot that only does as it is told would have passed a three-month home
+loan statement as acceptable, and nobody would have found out until credit did.
+
+### Teaching it
+
+A correction is **taken on that deal straight away**, so nobody is blocked. Then
+the bot emails **Fabio, and nobody else**, asking whether to remember it for
+every deal.
+
+- One word back. **Ignore it and nothing changes** — it stays a one-off. The
+  version that nags three times is the version people start filtering.
+- **A bot that learns from whoever spoke last learns one person's bad Tuesday.**
+  That is the whole reason it waits.
+- Email it **"what have you been taught"** and it lists everything: the rule, who
+  taught it, when, and **how many times it has been used**. One used nought times
+  in three months is one somebody invented for a one-off.
+- Email it **"forget"** and a name, and it goes.
+
+### One email per event, never a digest
+
+Documents landed. A rule needs deciding. That is all. No daily summary and no
+weekly roundup — those are the ones people filter, and the one that mattered
+goes with them.
+
+### Using admin@ cuts both ways
+
+That mailbox already gets other post, and it would now be one the bot **watches**
+as well as sends from. So it works the opposite way round to a dedicated inbox:
+
+**It only acts on a reply to one of its own emails, or on an email that names a
+client or deal it can find.** Everything else it leaves completely alone — no
+reply, not even "I did not understand that". An invoice, a lender notice or a
+newsletter landing in admin@ must never get an answer from a bot.
+
+If that ever feels wrong, `admin+paperwork@` separates the two without a new
+account — which is exactly what Grokbot does today.
+
+### What is underneath, so none of it is magic
+
+- **The reading is Claude**, which this portal already does in eight places —
+  `read-payslip`, `read-tax-document`, `read-loan-contract`,
+  `read-settlement-document`, `extract-fact-find` and others. This is a ninth,
+  pointed at labelling.
+- **The deciding is code.** The model is asked only for what is on the page.
+  Our code composes the label and refuses a date that is not a date or a period
+  that runs backwards. The note at the top of `read-payslip` already says why,
+  in Fabio's own terms: a model reading a smudged PDF wrongly produces a figure
+  somebody argues with; a model **deciding** something produces a plausible
+  wrong answer nobody questions.
+- **The teaching is data.** A rule is a row, not a code change. That is why it
+  can be taught at 4pm and taken back at 5.
+- **The judgement stays with the broker.** It never decides a document is
+  acceptable to a lender. It says what it sees and what it would ask for.
+
+### And the spine does not bend
+
+**It never invents a date, a balance or an account number.** If it cannot work a
+label out, it leaves the file alone and says so. Pablo's own first rule, and the
+one thing no amount of teaching is allowed to change.
 
 ---
 

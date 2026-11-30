@@ -10,6 +10,15 @@
 // about them, so every rule can be stated on its own and tested without a
 // database. The columns live in the caller.
 
+// THE NUMBERS, AND WHERE THEY LIVE.
+//
+// Fabio, 30 Nov 2026: "add settings section so we can change rule of 7 days
+// chasing a client". So every number below is a DEFAULT, not a law - Settings
+// can move it, and theTimings() is the one place that reads what Settings says
+// and decides what is allowed.
+//
+// A deal nobody has touched behaves exactly as it always did, because the
+// defaults are what the rules were before there was a Settings page.
 export const LINK_DAYS = 60
 export const EXTEND_DAYS = 30
 export const CLOSE_AFTER_ALL_IN_DAYS = 14
@@ -21,6 +30,57 @@ export const CODE_TRIES = 5
 /** Five tries is useless if a new code is free. */
 export const CODES_PER_HOUR = 5
 export const REMEMBER_DEVICE_DAYS = 30
+
+/** The least often a client may be chased. Daily is not chasing, it is spam,
+ *  and a client who stops opening the email costs you the thing the setting is
+ *  for. Two days is the floor and Settings cannot go under it. */
+export const CHASE_FLOOR_DAYS = 2
+/** And nothing beyond a fortnight is a reminder any more. */
+export const CHASE_CEILING_DAYS = 14
+
+export type Timings = {
+  chaseEveryDays: number
+  linkDays: number
+  closeAfterAllInDays: number
+  extendDays: number
+  warnBusinessDays: number
+  rememberDeviceDays: number
+  codeMinutes: number
+}
+
+const whole = (v: any, fallback: number, low: number, high: number): number => {
+  // NOT SET IS NOT ZERO, AND THIS IS NOT FUSSINESS.
+  //
+  // Number(null) and Number('') are both 0, which is a perfectly finite number
+  // and would be dragged up to the floor. So an empty settings row - which is
+  // every row until somebody opens that page - would have chased every client
+  // every 2 days instead of 7, and nobody would have found it for a fortnight.
+  // Caught by its own test before it ever ran.
+  if (v === null || v === undefined || v === '') return fallback
+  const n = Math.round(Number(v))
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(high, Math.max(low, n))
+}
+
+/**
+ * What Settings says, with every number dragged back inside what is sane.
+ *
+ * NOTHING HERE THROWS AND NOTHING HERE IS BLANK. A settings row that is empty,
+ * half-filled, or holds the word "seven" gives the defaults - because the
+ * alternative is a reminder cycle that silently stops, which nobody would
+ * notice for a fortnight.
+ */
+export function theTimings(raw: any): Timings {
+  return {
+    chaseEveryDays: whole(raw?.chaseEveryDays, CHASE_EVERY_DAYS, CHASE_FLOOR_DAYS, CHASE_CEILING_DAYS),
+    linkDays: whole(raw?.linkDays, LINK_DAYS, 7, 180),
+    closeAfterAllInDays: whole(raw?.closeAfterAllInDays, CLOSE_AFTER_ALL_IN_DAYS, 1, 60),
+    extendDays: whole(raw?.extendDays, EXTEND_DAYS, 7, 90),
+    warnBusinessDays: whole(raw?.warnBusinessDays, WARN_BUSINESS_DAYS, 1, 20),
+    rememberDeviceDays: whole(raw?.rememberDeviceDays, REMEMBER_DEVICE_DAYS, 1, 90),
+    codeMinutes: whole(raw?.codeMinutes, CODE_MINUTES, 5, 30),
+  }
+}
 
 const DAY = 86_400_000
 const at = (v: any): number | null => {
@@ -143,6 +203,12 @@ export type ChaseFacts = {
   /** Anything still owed by this client, after everything below is taken off. */
   stillOutstanding?: number
   lastChasedAt?: any
+  /**
+   * From Settings, through theTimings(). Left out, it is 7 - so a caller that
+   * has not been taught about Settings yet behaves as it always did rather
+   * than quietly chasing nobody.
+   */
+  everyDays?: number
   now: Date
 }
 
@@ -170,7 +236,12 @@ export function theChase(f: ChaseFacts): { chaseNow: boolean; nextAt: Date | nul
   // Never chased, and the link is open with something outstanding - today.
   if (last === null) return { chaseNow: true, nextAt: f.now }
 
-  const due = last + days(CHASE_EVERY_DAYS)
+  // THE INTERVAL IS READ EVERY TIME, NOT KEPT ON THE DEAL. Change it in
+  // Settings and every open deal moves, including links sent last month -
+  // which is what Fabio expects and the opposite of baking it in when the link
+  // was created.
+  const every = whole(f.everyDays, CHASE_EVERY_DAYS, CHASE_FLOOR_DAYS, CHASE_CEILING_DAYS)
+  const due = last + days(every)
   return { chaseNow: due <= f.now.getTime(), nextAt: new Date(due) }
 }
 
