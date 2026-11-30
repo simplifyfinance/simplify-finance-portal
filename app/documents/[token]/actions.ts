@@ -16,6 +16,8 @@ import { findTheLink, makeTheCode, checkTheCode } from '@/lib/a-link-for-the-cli
 import { REMEMBER_DEVICE_DAYS } from '@/lib/the-upload-link'
 import { sendTheCode } from '@/lib/the-code-email'
 import { phoneCookie, thisVisitCookie } from './cookie-names'
+import { saveAnswersForDeal } from '@/lib/answers-flow'
+import type { Answer } from '@/lib/answers-from-the-client'
 
 
 export async function askForACode(token: string): Promise<{ ok: boolean; why?: string }> {
@@ -63,6 +65,31 @@ export async function tryACode(token: string, code: string, remember: boolean):
     path: `/documents/${found.link.token}`,
   })
   return { ok: true }
+}
+
+// SAVING AN ANSWER. Exactly what the signed-link page does - same patch, same
+// marks, same note on the file. The two pages differ in how somebody is let in
+// and in nothing else.
+export async function answerThese(token: string, answers: Answer[]):
+  Promise<{ ok: boolean; why?: string }> {
+  const found = await findTheLink(token)
+  if (!found.ok) return { ok: false, why: found.why }
+  const r = await saveAnswersForDeal(found.link.deal_id, answers)
+  return r.ok ? { ok: true } : { ok: false, why: (r as any).why }
+}
+
+// SENDING A FILE IS NOT SWITCHED ON YET.
+//
+// The folder it has to land in is in OneDrive, and reaching it needs a
+// Microsoft app registration that has not been made - the same one Pablo's
+// mailbox needs. Until it exists this says so plainly rather than taking a
+// file and dropping it, and no client can reach this page anyway, because the
+// deal page will not send a link until the connection is there.
+export async function sendAFile(token: string, _key: string):
+  Promise<{ ok: boolean; why?: string }> {
+  const found = await findTheLink(token)
+  if (!found.ok) return { ok: false, why: found.why }
+  return { ok: false, why: 'Sending is not switched on yet.' }
 }
 
 export async function forgetThisPhone(token: string): Promise<{ ok: boolean }> {

@@ -80,6 +80,27 @@ export async function loadAnswers(token: string, today = new Date()): Promise<An
   }
 }
 
+// THE SAME QUESTIONS, FOR THE PAGE BEHIND THE CODE.
+//
+// 30 Nov 2026. The new client page asks the same questions as this one, from
+// the same fact find, shaped the same way - but it is opened with a stored
+// link and a six digit code rather than a signed address. So the shaping is
+// here, once, and both pages call it. Two copies of forTheClient() is exactly
+// how a question ends up worded one way on one page and another way on the
+// other.
+export async function questionsForDeal(dealId: string, today = new Date()):
+  Promise<{ firstName: string; questions: ClientQuestion[] }> {
+  const supabase = createSupabaseAdmin()
+  const { data: deal } = await supabase
+    .from('deals').select('*, clients(first_name, last_name)').eq('id', dealId).single()
+  if (!deal) return { firstName: '', questions: [] }
+  const ff = deal.fact_find_data || {}
+  return {
+    firstName: String(ff?.applicants?.[0]?.firstName || deal.clients?.first_name || '').trim(),
+    questions: openQuestions(deal, today).map(q => forTheClient(q, ff)),
+  }
+}
+
 const txt = (v: any) => String(v ?? '').trim()
 const list = (v: any) => (Array.isArray(v) ? v : [])
 
@@ -153,6 +174,18 @@ export async function saveAnswers(
 ): Promise<SaveResult> {
   const payload = verifyAnswers(token, today)
   if (!payload) return { ok: false, why: hasExpired(token, today) ? 'expired' : 'unknown' }
+  return await saveAnswersForDeal(payload.dealId, answers, today)
+}
+
+// THE WRITE ITSELF, WITH NO OPINION ABOUT HOW THE CLIENT GOT HERE.
+//
+// Split out 30 Nov 2026 so the page behind the code writes answers exactly the
+// way the signed-link page does - same patch, same marks, same file note. The
+// two pages differ in how somebody is let in, and in nothing else.
+export async function saveAnswersForDeal(
+  dealId: string, answers: Answer[], today = new Date(),
+): Promise<SaveResult> {
+  const payload = { dealId }
   if (!answers?.length) return { ok: true, closed: [] }
 
   const supabase = createSupabaseAdmin()

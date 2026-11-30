@@ -2,8 +2,15 @@ import { cookies } from 'next/headers'
 import { findTheLink, phoneIsRemembered } from '@/lib/a-link-for-the-client'
 import { resolveBrand } from '@/lib/brand'
 import { brandForDealId } from '@/lib/brand-for-deal'
-import Shell, { INK, MUTED } from './Shell'
+import Shell, { INK, MUTED, FAINT } from './Shell'
 import CodeScreen from './CodeScreen'
+import TheDocuments from './TheDocuments'
+import AnswersForm from '@/app/answers/[token]/AnswersForm'
+import { questionsForDeal } from '@/lib/answers-flow'
+import { whatTheClientSees, stillToSend } from '@/lib/what-the-client-sees'
+import { createSupabaseAdmin } from '@/lib/supabase-admin'
+import { answerThese, sendAFile } from './actions'
+import { dayMonth } from '@/lib/same-date-everywhere'
 import { phoneCookie, thisVisitCookie } from './cookie-names'
 
 // THE PAGE A CLIENT OPENS TO SEND THEIR DOCUMENTS.
@@ -55,14 +62,42 @@ export default async function DocumentsPage({ params }: { params: Promise<{ toke
     )
   }
 
+  // THE ADMIN CONNECTION, AGAIN AND ALWAYS. A client has no session.
+  const supabase = createSupabaseAdmin()
+  const { data: deal } = await supabase.from('deals').select('*').eq('id', link.deal_id).single()
+
+  const { questions } = await questionsForDeal(link.deal_id)
+  const docs = deal ? whatTheClientSees(deal) : []
+  const left = stillToSend(docs)
+  const first = String(link.person_name || '').split(' ')[0]
+
   return (
     <Shell brand={brand} subtitle="Your documents">
       <h1 style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 750, color: INK }}>
-        Hello {String(link.person_name || '').split(' ')[0]}
+        Hello {first}
       </h1>
-      <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: MUTED }}>
-        Your list is being built. Nothing has been lost &mdash; come back shortly.
+      <p style={{ margin: '0 0 16px', fontSize: 15, lineHeight: 1.6, color: MUTED }}>
+        {questions.length > 0
+          ? `${questions.length === 1 ? 'One quick question' : `${questions.length} quick questions`} first \u2014 no paperwork, about a minute \u2014 then the documents.`
+          : left === 0
+            ? 'Everything is in. Nothing more is needed from you.'
+            : 'Here is what your broker still needs. Take photos with your phone if that is easier.'}
       </p>
+
+      <p style={{ margin: '0 0 18px', fontSize: 13, color: FAINT, lineHeight: 1.6 }}>
+        This page stays open until {dayMonth(link.expires_at)}. Come back as often as you like.
+      </p>
+
+      {/* THE SAME FORM THE SIGNED-LINK PAGE USES, with a different way of
+          saving. One form means a question is worded the same on both, and
+          every kind of answer - an address, a job, a car - is handled by code
+          that has been in front of real clients since October. */}
+      {questions.length > 0 && (
+        <AnswersForm token={link.token} questions={questions} onSave={answerThese} />
+      )}
+
+      <TheDocuments docs={docs} accent={brand.accentColor}
+        onUpload={async (key: string) => sendAFile(link.token, key)} />
     </Shell>
   )
 }
