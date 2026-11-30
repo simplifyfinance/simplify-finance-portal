@@ -9,7 +9,7 @@ import AnswersForm from '@/app/answers/[token]/AnswersForm'
 import { questionsForDeal } from '@/lib/answers-flow'
 import { whatTheClientSees, stillToSend } from '@/lib/what-the-client-sees'
 import { createSupabaseAdmin } from '@/lib/supabase-admin'
-import { answerThese, sendAFile } from './actions'
+import { answerThese } from './actions'
 import { dayMonth } from '@/lib/same-date-everywhere'
 import { phoneCookie, thisVisitCookie } from './cookie-names'
 
@@ -96,8 +96,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ toke
         <AnswersForm token={link.token} questions={questions} onSave={answerThese} />
       )}
 
-      <TheDocuments docs={docs} accent={brand.accentColor}
-        onUpload={async (key: string) => sendAFile(link.token, key)} />
+      <TheDocuments docs={docs} accent={brand.accentColor} token={link.token} />
     </Shell>
   )
 }

@@ -1,5 +1,7 @@
 'use client'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { sendAFile } from './actions'
 import { INK, LINE, MUTED, FAINT, DONE, AGAIN, FONT } from './Shell'
 
 // THE DOCUMENTS, ON A PHONE.
@@ -25,14 +27,32 @@ export type ClientDoc = {
   note?: string
 }
 
-export default function TheDocuments({ docs, accent, onUpload }: {
+export default function TheDocuments({ docs, accent, token }: {
   docs: ClientDoc[]
   /** The deal's brand accent. A Navigate client must not get Simplify's blue. */
   accent: string
-  onUpload: (key: string) => Promise<{ ok: boolean; why?: string }>
+  token: string
 }) {
-  const [open, setOpen] = useState<string | null>(null)
+  const router = useRouter()
+  const pickers = useRef<Record<string, HTMLInputElement | null>>({})
+  const [busy, setBusy] = useState<string | null>(null)
   const [problem, setProblem] = useState('')
+  const [thanks, setThanks] = useState('')
+
+  // IT SENDS THE MOMENT THEY PICK IT. No send button to forget, and losing
+  // signal in a lift costs one file rather than the lot.
+  async function picked(key: string, input: HTMLInputElement) {
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    setBusy(key); setProblem(''); setThanks('')
+    const form = new FormData()
+    form.set('file', file)
+    const r = await sendAFile(token, key, form)
+    setBusy(null)
+    if (r.ok) { setThanks('Sent. Thank you. We will check it, usually the same business day.'); router.refresh() }
+    else setProblem(r.why || 'That did not save. Please try once more.')
+  }
 
   if (!docs.length) return null
   const left = docs.filter(d => d.state !== 'in').length
@@ -73,38 +93,29 @@ export default function TheDocuments({ docs, accent, onUpload }: {
               </p>
             )}
 
-            {open === d.key ? (
-              <div style={{ marginTop: 11 }}>
-                <p style={{ margin: '0 0 10px', fontSize: 13, color: MUTED, lineHeight: 1.55 }}>
-                  Sending is not switched on yet. Your broker will let you know
-                  the moment it is &mdash; nothing you have already sent is affected.
-                </p>
-                <button onClick={() => setOpen(null)}
-                  style={{ border: 'none', background: 'none', fontSize: 13.5, color: MUTED,
-                           textDecoration: 'underline', fontFamily: FONT, padding: 0 }}>
-                  Close
-                </button>
-              </div>
-            ) : (
-              <button onClick={async () => {
-                  setProblem('')
-                  const r = await onUpload(d.key)
-                  if (!r.ok) { setOpen(d.key); setProblem(r.why || '') }
-                }}
-                style={{ display: 'block', width: '100%', marginTop: 11, border: 'none',
-                         borderRadius: 10, background: here ? 'transparent' : accent,
-                         color: here ? MUTED : '#06202C', padding: here ? '4px 0' : '12px 0',
-                         fontSize: here ? 13 : 15, fontWeight: here ? 500 : 750,
-                         textDecoration: here ? 'underline' : 'none', fontFamily: FONT }}>
-                {here ? 'Send another' : 'Add a file'}
-              </button>
-            )}
+            <input type="file" ref={el => { pickers.current[d.key] = el }}
+              accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,.docx,image/*,application/pdf"
+              style={{ display: 'none' }}
+              onChange={e => picked(d.key, e.currentTarget)} />
+
+            <button onClick={() => pickers.current[d.key]?.click()} disabled={busy === d.key}
+              style={{ display: 'block', width: '100%', marginTop: 11, border: 'none',
+                       borderRadius: 10, background: here ? 'transparent' : accent,
+                       color: here ? MUTED : '#06202C', padding: here ? '4px 0' : '12px 0',
+                       fontSize: here ? 13 : 15, fontWeight: here ? 500 : 750,
+                       textDecoration: here ? 'underline' : 'none', fontFamily: FONT,
+                       opacity: busy === d.key ? 0.5 : 1 }}>
+              {busy === d.key ? 'Sending…' : here ? 'Send another' : 'Add a file'}
+            </button>
           </div>
         )
       })}
 
       {problem && (
         <p style={{ margin: '4px 2px 0', fontSize: 13, color: AGAIN, lineHeight: 1.55 }}>{problem}</p>
+      )}
+      {thanks && (
+        <p style={{ margin: '4px 2px 0', fontSize: 13, color: DONE, lineHeight: 1.55 }}>{thanks}</p>
       )}
 
       <p style={{ margin: '16px 2px 0', fontSize: 12.5, color: FAINT, lineHeight: 1.6 }}>
