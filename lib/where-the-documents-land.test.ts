@@ -39,14 +39,6 @@ describe('the four ways it refuses, each with a sentence a person can act on', (
     expect(no(null as any).why).toContain('nowhere for the documents to go')
   })
 
-  // THE ONE THAT WOULD HAVE BITTEN. "Copy link" gives an opaque address with no
-  // folder name in it. Guessing would put a client's payslips in a stranger's
-  // folder, so it refuses and asks for the address bar.
-  it('a sharing link, which names no folder at all', () => {
-    const r = no('https://simplifyfinance-my.sharepoint.com/:f:/g/personal/mark_x/Ab12Cd34EfGh')
-    expect(r.kind).toBe('sharelink')
-    expect(r.why).toContain('address bar')
-  })
 
   it('the folder every client sits in, rather than one client', () => {
     const r = no('https://x-my.sharepoint.com/personal/mark/Documents/Clients')
@@ -70,6 +62,31 @@ describe('the four ways it refuses, each with a sentence a person can act on', (
       expect(() => whereTheyLand(junk as any)).not.toThrow()
       expect(whereTheyLand(junk as any).ok).toBe(false)
     }
+  })
+})
+
+// 104 OF 115 DEALS HAVE ONE, because "Copy link" is what the button says. It
+// is not a mistake and it is not refused: Microsoft resolve it, and the real
+// folder name comes back from them rather than being read out of a URL.
+describe('a sharing link', () => {
+  it('is accepted, with the name left for Microsoft to answer', () => {
+    const r = whereTheyLand('https://simplifyfinance-my.sharepoint.com/:f:/g/personal/mark_x/Ab12Cd34EfGh')
+    expect(r.ok).toBe(true)
+    expect((r as any).sharing).toBe(true)
+    expect((r as any).path).toBe(null)
+  })
+
+  it('in every shape OneDrive makes one', () => {
+    for (const u of [
+      'https://x-my.sharepoint.com/:f:/g/personal/mark/Ab12',
+      'https://x.sharepoint.com/:u:/s/Lending/Cd34',
+      'https://x-my.sharepoint.com/:w:/r/personal/mark/Ef56',
+    ]) expect(whereTheyLand(u).ok).toBe(true)
+  })
+
+  it('and does not stop a client being sent their link', () => {
+    expect(cannotSendTheLink({ onedrive_link: 'https://x-my.sharepoint.com/:f:/g/personal/m/Ab12' }))
+      .toBe('')
   })
 })
 

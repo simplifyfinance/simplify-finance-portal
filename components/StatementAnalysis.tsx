@@ -1,4 +1,5 @@
 'use client'
+import WhatTheStatementsSay from '@/components/WhatTheStatementsSay'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createSupabaseBrowser } from '@/lib/supabase-browser'
 import DropZone from '@/components/DropZone'
@@ -896,6 +897,13 @@ export default function StatementAnalysis({ deal }: { deal: any }) {
       {error && (
         <div className="mb-3 rounded-xl border border-chase-edge bg-chase-bg px-4 py-3 text-[13px] text-chase">{error}</div>
       )}
+
+      {/* WHAT THE STATEMENTS SAY. Moved here from the middle of the document
+          list on 1 Dec 2026 - they are about statements, and this is where
+          somebody looking at statements is standing. The one that earns its
+          place is the second: a bank nobody declared, found in the client's own
+          statements, before the file reaches a lender. */}
+      <WhatTheStatementsSay deal={deal} />
 
       {!upload ? (
         <>

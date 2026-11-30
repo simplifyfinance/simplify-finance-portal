@@ -13,11 +13,22 @@
 // SO THE SCREEN SHOWS WHAT IT RESOLVED TO, under the field, before a single
 // file moves. Nobody has to remember the rule; they can see the answer.
 //
-// AND THE ONE THING THIS CANNOT DO. A SharePoint "Copy link" gives an opaque
-// sharing address - .../:f:/g/personal/..../Ab12Cd34 - with no folder name in
-// it at all. Nothing can read a folder out of that, so rather than guess it
-// says so and asks for the address bar instead. A wrong guess here puts a
-// client's payslips in somebody else's folder.
+// A SHARING LINK IS NOT A PROBLEM. IT IS A QUESTION FOR MICROSOFT.
+//
+// 1 Dec 2026, and I had this wrong. A SharePoint "Copy link" gives an opaque
+// address - .../:f:/g/personal/..../Ab12Cd34 - with no folder name in it, so
+// nothing here can read a folder out of the TEXT. I turned that into a refusal
+// and told the team to copy from the address bar instead.
+//
+// Then Fabio counted: 104 of 115 deals have a sharing link, because "Copy link"
+// is what the button in OneDrive says. So my refusal changed what the whole
+// team does, which is the one thing he asked it not to do.
+//
+// Microsoft resolve these. /shares/{id}/driveItem takes any sharing address and
+// hands back the folder - see lib/the-client-folder.ts, which already used it.
+// So a sharing link is `ok` with no name yet: the screen says it will ask
+// OneDrive, and once it has, it prints the folder's REAL name rather than my
+// guess at it from a URL. Better than what I built, and nobody changes a habit.
 
 export const SUBFOLDER = 'Other file archive'
 
@@ -26,8 +37,11 @@ const dec = (s: string): string => {
 }
 
 export type Landing =
-  | { ok: true; folder: string; path: string }
-  | { ok: false; why: string; kind: 'none' | 'sharelink' | 'parent' | 'unreadable' }
+  // The address says which folder it is, so the path can be printed now.
+  | { ok: true; sharing: false; folder: string; path: string }
+  // A sharing link. Perfectly good - only Microsoft can say what it points at.
+  | { ok: true; sharing: true; folder: null; path: null }
+  | { ok: false; why: string; kind: 'none' | 'parent' | 'unreadable' }
 
 // The last real segment of whatever was pasted, however it was pasted.
 // SharePoint writes a path three different ways depending on how you got there.
@@ -95,10 +109,7 @@ export function whereTheyLand(folderUrl: any): Landing {
     return { ok: false, kind: 'unreadable',
       why: 'That is not a OneDrive address. Open the client folder in OneDrive and copy the address out of the address bar.' }
   }
-  if (isShareLink(raw)) {
-    return { ok: false, kind: 'sharelink',
-      why: 'That is a sharing link, which does not say which folder it points at. Open the client folder in OneDrive and copy the address out of the address bar instead.' }
-  }
+  if (isShareLink(raw)) return { ok: true, sharing: true, folder: null, path: null }
   const name = folderNameFrom(raw)
   if (!name) {
     return { ok: false, kind: 'unreadable',
@@ -108,7 +119,7 @@ export function whereTheyLand(folderUrl: any): Landing {
     return { ok: false, kind: 'parent',
       why: `That looks like the folder all clients sit in, not one client's folder. Open the client's own folder and copy the address from there.` }
   }
-  return { ok: true, folder: name, path: `${name} / ${SUBFOLDER}` }
+  return { ok: true, sharing: false, folder: name, path: `${name} / ${SUBFOLDER}` }
 }
 
 // Can this deal send a client their link yet? One sentence, or nothing.

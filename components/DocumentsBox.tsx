@@ -349,12 +349,20 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
           {sending ? 'Sending…' : 'Request'}
         </Act>
       </>}>
-      {/* THREE COUNTS, NOT ONE SENTENCE - one-inside-the-deal-v4.html.
-          The numbers are the same three this box already worked out; they were
-          printed as a line of prose across the top of a full-width box, which
-          does not fit beside a form. Show still opens the same list. */}
+      {/* THE COUNTS BELONG TO THE PANEL AND NOT TO THE TAB.
+        *
+        * 1 Dec 2026. Fabio, looking at the tab: "look how much in one single
+        * area... I keep telling you to stop making the portal too busy."
+        *
+        * He is right, and on the tab they are not even information. The list
+        * underneath is grouped into the four lanes with a count on every
+        * heading, so "Still out 17" is the same number said twice, three
+        * inches apart, in a smaller font.
+        *
+        * In the 300px panel they are the whole point, because the list is shut.
+        * So they stay there and go here. */}
       <div>
-        <dl className="mt-2.5 mb-0">
+        <dl className={`mt-2.5 mb-0 ${variant === 'tab' ? 'hidden' : ''}`}>
           <div className="flex items-baseline gap-2 py-[3px]">
             <dt className="text-[12.5px] text-body">To request</dt>
             <dd className="ml-auto text-[13px] font-semibold text-ink m-0">
@@ -396,9 +404,11 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
             {whyNotRequestable(nowRows, new Set(covered.keys()))}
           </p>
         )}
-        <p className="text-[11px] text-faint mt-2 mb-0">
-          {nowRows.length} on the list{covered.size > 0 ? ` · ${covered.size} covered by statements` : ''}
-        </p>
+        {variant === 'panel' && (
+          <p className="text-[11px] text-faint mt-2 mb-0">
+            {nowRows.length} on the list{covered.size > 0 ? ` · ${covered.size} covered by statements` : ''}
+          </p>
+        )}
       </div>
 
       {open && (
@@ -423,7 +433,9 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
             return land.ok ? (
               <div className="px-4 py-2 border-b border-line-soft flex items-center gap-3 flex-wrap">
                 <p className="m-0 text-[12.2px] text-muted">
-                  Anything the client sends lands in <b className="text-ink">{land.path}</b>
+                  {land.sharing
+                    ? <>A OneDrive folder is linked. Press Check to see which one.</>
+                    : <>Anything the client sends lands in <b className="text-ink">{land.path}</b></>}
                 </p>
                 <button
                   onClick={async () => {
@@ -447,19 +459,10 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
                 </button>
               </div>
             ) : (
-              <div className="flex gap-2.5 items-start px-4 py-2.5 bg-chase-bg
-                border-y border-chase-edge">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                  strokeLinecap="round" strokeLinejoin="round"
-                  className="w-[15px] h-[15px] text-chase flex-none mt-[3px]">
-                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                  <path d="M12 9v4" /><path d="M12 17h.01" />
-                </svg>
-                <p className="m-0 text-[12.3px] leading-[1.55] text-body">
-                  <b className="text-chase">The client cannot be sent a link yet.</b>{' '}
-                  {land.why}
-                </p>
-              </div>
+              <p className="m-0 px-4 py-2 text-[12.2px] leading-[1.55] text-chase
+                border-b border-line-soft">
+                {land.why}
+              </p>
             )
           })()}
 
@@ -507,61 +510,19 @@ export default function DocumentsBox({ deal, me, onUpdated, footer, variant = 'p
             </p>
           )}
 
-          {cover && cover.seen.known.length > 0 && (
-            <div className="m-4 mb-0 border border-info-edge bg-info-bg rounded-[10px] px-4 py-3 text-[12.5px] text-info">
-              <b className="text-ink">
-                Statements received — {cover.seen.known.join(' and ')}
-                {cover.seen.from && cover.seen.to ? `, ${cover.seen.days} days to ${shortDate(cover.seen.to)}` : ''}.
-              </b>
-              {Object.keys(cover.perBank).length > 0 && (
-                <span> {Object.entries(cover.perBank)
-                  .map(([b, n]) => `${b} · ${n} ${n === 1 ? 'account' : 'accounts'}`).join('  ·  ')}</span>
-              )}
-              {(cover.salary.length > 0 || cover.expenses) && (
-                <p className="m-0 mt-2">
-                  {cover.salary.map((a, i) => (
-                    <span key={a.bank + a.account}>
-                      {i > 0 ? ', ' : ''}salary credited to <b className="text-ink">{a.bank}{a.account ? ` ${a.account}` : ''}</b>
-                    </span>
-                  ))}
-                  {cover.expenses && (
-                    <span>{cover.salary.length > 0 ? '; ' : ''}most spending runs through
-                      {' '}<b className="text-ink">{cover.expenses.bank}{cover.expenses.account ? ` ${cover.expenses.account}` : ''}</b>
-                      {' '}<span className="text-faint">(a best guess — there is no “expenses” label on a statement)</span>
-                    </span>
-                  )}
-                </p>
-              )}
-              {covered.size > 0 && (
-                <p className="m-0 mt-2">{covered.size} {covered.size === 1 ? 'row has' : 'rows have'} crossed
-                  {covered.size === 1 ? ' itself' : ' themselves'} off below. Tick any of them back on if you still want it.</p>
-              )}
-            </div>
-          )}
-
-          {cover && cover.undeclared.length > 0 && (
-            <div className="m-4 mb-0 border border-[var(--color-chase-edge)] bg-[var(--color-chase-bg)] rounded-[10px] px-4 py-3 text-[12.5px] text-chase">
-              <b className="text-ink">
-                Statements arrived from {cover.undeclared.join(' and ')}, and there
-                {cover.undeclared.length === 1 ? ' is no such account' : ' are no such accounts'} on the fact find.
-              </b>
-              <p className="m-0 mt-1">Either it is on there under a different name, or it was not declared. Worth one question
-                before this goes to a lender.</p>
-            </div>
-          )}
-
-          {cover && cover.seen.unrecognised.length > 0 && (
-            <div className="m-4 mb-0 border border-chase-edge bg-chase-bg rounded-[10px] px-4 py-3 text-[12.5px] text-chase">
-              <b className="text-ink">
-                Statements arrived from {cover.seen.unrecognised.map(c => `"${c}"`).join(' and ')}, which
-                {cover.seen.unrecognised.length === 1 ? ' is not a code' : ' are not codes'} the lender library knows.
-              </b>
-              <p className="m-0 mt-1">Nothing has been crossed off for
-                {cover.seen.unrecognised.length === 1 ? ' it' : ' them'}. Add the code against the right bank in the
-                lender library and it will be recognised from then on.</p>
-            </div>
-          )}
-
+          {/* THE STATEMENT NOTICES MOVED TO THE STATEMENTS TAB. 1 Dec 2026.
+            *
+            * Three boxes about bank statements, sitting in the middle of a list
+            * of documents, on a screen Fabio had already said was too busy:
+            * "why are the statements there... statement warnings sit inside the
+            * Statements tab."
+            *
+            * They are about statements, they are read by whoever is looking at
+            * statements, and they are now where that person is. The one thing
+            * that stayed here is the quiet line on a row that a statement has
+            * already covered, because that is about the row.
+            *
+            * See components/WhatTheStatementsSay.tsx. */}
           {/* WHAT WENT, WHEN, AND WHO SENT IT.
             * 11 Nov 2026. This was one line - a date and a name - which does
             * not answer the only question it is ever asked: "nobody asked me
