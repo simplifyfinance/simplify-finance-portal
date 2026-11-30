@@ -90,6 +90,7 @@ contract_funding_choice
 contract_loan_amount
 contract_price
 contract_stamp_duty
+contribution_source
 contracts_returned_at
 created_at
 credit_assigned_at

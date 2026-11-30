@@ -8,6 +8,7 @@ import { anzReductionEmail } from '@/lib/offer-accepted-rules'
 import { reworkFromDeposit, depositAsAssessed, depositToKeepLvr, dutyNow,
          priceHasMoved, dutyLooksWrong, type Reworked } from '@/lib/contract-funding'
 import { purchaseRows, dutyLabelFor } from '@/lib/purchase-rows'
+import { contributionWords, USUAL_SOURCES } from '@/lib/where-the-money-comes-from'
 import { otherSideGaps } from '@/lib/other-side'
 import { lenderOnTheDeal } from '@/lib/client-agreement'
 // ALIASED, BECAUSE THIS FILE ALREADY HAS A loanNow. Line 140's one is the
@@ -548,6 +549,54 @@ export default function OfferAccepted({ deal, me, onUpdated }: {
               className="mt-2 text-[12px] border border-[#E3E6E8] rounded-lg px-2.5 py-1.5 bg-card w-[210px]" />
           </div>
 
+          {/* WHERE THE MONEY COMES FROM, IN WORDS THE TEAM CAN CHANGE.
+              30 Nov 2026, Stuart Hooper & Lauren Hooper: a buy and sell told
+              its clients $439,000 was coming from their savings. It was coming
+              from the sale of their house. The rule gets it right now - see
+              lib/where-the-money-comes-from.ts - but a rule is right most of
+              the time and never all of it, so the person about to send the
+              email can change the words where they can see them. */}
+          <div className="mt-2.5 bg-card border border-[#E7DECC] rounded-lg px-3 py-2.5">
+            <div className="text-[12.5px] font-medium text-ink">
+              Where is the contribution coming from?
+            </div>
+            <div className="text-[11.5px] text-muted mt-0.5 leading-relaxed">
+              {contributionWords(d)
+                ? <>The client reads &ldquo;Your contribution required (coming from your{' '}
+                    {contributionWords(d).toLowerCase()})&rdquo;.</>
+                : <>The client reads &ldquo;Your contribution required&rdquo;, with no reason after it.</>}
+              {' '}Preapproval, formal approval and offer accepted. The lending options email works
+              it out on its own and is not touched.
+            </div>
+            <input defaultValue={d.contribution_source ?? contributionWords(d)}
+              key={`cs${d.contribution_source ?? ''}`}
+              onBlur={(e: any) => {
+                const v = String(e.target.value ?? '').trim()
+                if (v !== String(d.contribution_source ?? contributionWords(d))) put('contribution_source', v)
+              }}
+              placeholder="sale proceeds"
+              className="mt-2 text-[12px] border border-[#E3E6E8] rounded-lg px-2.5 py-1.5 bg-card w-[260px]" />
+            <div className="flex gap-1.5 flex-wrap mt-2">
+              {USUAL_SOURCES.map(w => (
+                <button key={w} onClick={() => put('contribution_source', w)}
+                  className={`text-[11.5px] rounded-full px-2.5 py-[2px] border transition ${
+                    contributionWords(d) === w
+                      ? 'border-info-edge bg-info-bg text-ink font-semibold'
+                      : 'border-line bg-card text-body hover:border-[#D9C9A8]'}`}>
+                  {w}
+                </button>
+              ))}
+              {/* SAYING NOTHING IS A REAL ANSWER, and better than a wrong one. */}
+              <button onClick={() => put('contribution_source', '')}
+                className={`text-[11.5px] rounded-full px-2.5 py-[2px] border transition ${
+                  d.contribution_source === ''
+                    ? 'border-info-edge bg-info-bg text-ink font-semibold'
+                    : 'border-line bg-card text-body hover:border-[#D9C9A8]'}`}>
+                leave it unsaid
+              </button>
+            </div>
+          </div>
+
           <button onClick={() => setTypedDeposit(String(assessed))}
             className={`w-full text-left mt-2 rounded-lg px-3 py-2.5 border bg-card transition ${
               num(typedDeposit) === assessed ? 'border-brand ring-1 ring-brand' : 'border-[#E7DECC] hover:border-[#D9C9A8]'}`}>
@@ -579,7 +628,8 @@ export default function OfferAccepted({ deal, me, onUpdated }: {
                   {purchaseRows({
                     price: rework.price, duty: rework.duty,
                     dutyLabel: dutyLabelFor(d.bc_data), loan: rework.loan,
-                    contribution: rework.deposit, contributionFrom: 'savings',
+                    // 30 Nov 2026. This said 'savings' whatever the deal was.
+                    contribution: rework.deposit, contributionFrom: contributionWords(d),
                     lmiFrom: d.bc_data,
                   }).map((r, i) => (
                     <tr key={i}>

@@ -16,6 +16,7 @@
 // pre-approvals, but because there is nothing newer to prefer.
 
 import { purchaseRows, dutyLabelFor, type PurchaseRow } from './purchase-rows'
+import { contributionWords } from './where-the-money-comes-from'
 import { contractPrice, contractStampDuty } from './contract-figures'
 import { loanAmount } from './funds-to-complete'
 import { depositAsAssessed } from './contract-funding'
@@ -222,7 +223,10 @@ export function milestoneRows(deal: any): PurchaseRow[] {
     dutyLabel: dutyLabelFor(bc),
     loan: loanForEmail(deal),
     contribution: contributionOf(deal),
-    contributionFrom: 'savings',
+    // 30 Nov 2026. This said 'savings' on every deal, so a buy and sell told
+    // its clients the sale of their house was their savings. See
+    // lib/where-the-money-comes-from.ts.
+    contributionFrom: contributionWords(deal),
     // The record, not three of its fields - so a premium recorded against a
     // security reaches the preapproval, the formal approval and the offer
     // accepted email. See lmiFrom in lib/purchase-rows.ts.

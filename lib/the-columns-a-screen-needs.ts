@@ -143,6 +143,8 @@ export const LIGHT: readonly string[] = [
   'contract_loan_amount',
   'contract_price',
   'contract_stamp_duty',
+  // 30 Nov 2026. The words on the money block, when a person has changed them.
+  'contribution_source',
   'contracts_returned_at',
   'created_at',
   'credit_assigned_at',

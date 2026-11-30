@@ -1177,3 +1177,38 @@ Three things changed, and the third is the one that matters:
 
 Duty also joins the panel's list of what is still missing, but only when there
 is no duty figure anywhere - a BC duty that still stands is an answer.
+
+## Where the contribution comes from - Fabio, 30 Nov 2026
+
+Stuart Hooper & Lauren Hooper, a buy and sell, were told $439,000 was "coming
+from your savings". It was coming from the sale of their house.
+
+The word was typed into two files - lib/milestone-figures.ts and
+components/OfferAccepted.tsx - rather than worked out. The lending options
+email had the rule right since 7 October and neither of them asked it. One
+fact, three places, two of them guessing. **Every buy and sell that has had a
+preapproval or formal approval email said the wrong thing.**
+
+The rule now lives in lib/where-the-money-comes-from.ts and all three call it.
+A buy and sell reads "sale proceeds", or "sale proceeds and savings" where
+something was added on top, **whatever the BC deposit source says** - on the
+Hooper deal that box reads "Savings", because the BC asks it on every template
+and nothing stops somebody answering.
+
+**And the team can change the words**, in a box on the offer accepted panel,
+with the usual answers as buttons. What they type is kept on the deal in
+deals.contribution_source.
+
+- NULL means nobody has touched it, so the worked-out answer is used and a deal
+  nobody edits is still right.
+- An empty string is a person choosing to say nothing. It is kept, and the line
+  reads "Your contribution required" with no reason after it. The rule does not
+  overrule somebody who looked.
+
+**The lending options email is deliberately left alone.** Fabio, asked whether
+the two should be allowed to differ: "ok to differ". Both start from the same
+worked-out answer, so they only differ where a person typed something different
+later in the deal - which is the point of the box.
+
+Nothing changes retrospectively. The next email on each deal is right; the ones
+already sent are already sent.

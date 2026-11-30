@@ -51,6 +51,7 @@ import { INCIDENTALS } from './purchase-rows'
 import { card, row } from './email-card'
 import { optionOnTheDeal } from './client-agreement'
 import { purchaseRows } from './purchase-rows'
+import { sourceFromTheBc } from './where-the-money-comes-from'
 import { purchaseLoanOf } from './securities'
 
 const txt = (v: any) => String(v ?? '').trim()
@@ -77,13 +78,16 @@ export function isBuyAndSell(d: any): boolean {
 // Empty is a real answer. purchaseRows then prints "Your contribution required"
 // and names no source, which is better than guessing "savings" on a deal where
 // nobody said so.
+// 30 Nov 2026. The rule moved to lib/where-the-money-comes-from.ts unchanged,
+// because the milestone emails and the offer accepted panel were each saying
+// 'savings' on every deal rather than asking. This email behaves exactly as it
+// did; it just no longer owns the only copy. See the Hooper note in that file.
 function contributionSource(d: any): string {
-  if (isBuyAndSell(d)) {
-    return (Number(String(d?.additionalSavings ?? '').replace(/,/g, '')) || 0) > 0
-      ? 'sale proceeds and savings'
-      : 'sale proceeds'
-  }
-  return txt(d?.depositSource)
+  return sourceFromTheBc({
+    template: d?.bcTemplate,
+    additionalSavings: d?.additionalSavings,
+    depositSource: d?.depositSource,
+  })
 }
 
 // THE SALE WARNING. Under the figures it is about, not six paragraphs later.
