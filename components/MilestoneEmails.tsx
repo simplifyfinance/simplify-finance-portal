@@ -4,6 +4,7 @@ import { checkedWrite } from '@/lib/checked-write'
 import { loanNow } from '@/lib/the-loan-now'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { copyHtmlAndPlain } from '@/lib/rich-text'
+import { USUAL_VALUATION, USUAL_TELL_US } from '@/lib/conditional-approval-email'
 import { outstandingFromDeal } from '@/lib/documents-outstanding'
 import { type DocRow } from '@/lib/document-progress'
 import { SENT_WITH } from '@/lib/offer-accepted-email'
@@ -249,6 +250,41 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
   // the document's own key, so the list and the email cannot drift apart.
   const [chasing, setChasing] = useState<Record<string, boolean>>({})
   const isOfferAccepted = templateId === 'offer_accepted'
+  // THE CONDITIONAL APPROVAL IS TWO LISTS AND TWO DATES.
+  //
+  // 1 Dec 2026. The email shipped on 30 November with nothing on the screen to
+  // fill it and nothing in the send path to build it - so choosing it sent a
+  // pre-approval. This is the screen half.
+  //
+  // TYPED, NOT TICKED. Fabio, 30 Nov: "make sure we can change wording on
+  // conditions." A lender's conditions are whatever that lender wrote, so the
+  // portal offers the sentence that is on nearly every one and then gets out of
+  // the way. One line each, blank lines ignored.
+  const isConditional = templateId === 'conditional_approval'
+  // WHAT WE ARE STILL WAITING ON, OFF THE DOCUMENTS TAB - the same list the
+  // deal is already chasing, so the email does not become a second place to
+  // keep it. Edited freely from there.
+  const conditionalNeeds = useMemo(() => {
+    if (!isConditional) return ''
+    const docs = outstandingFromDeal(deal)
+      .map((d: any) => String(d.label || '').trim())
+      .filter(Boolean)
+    return [...docs, USUAL_TELL_US].join('\n')
+  }, [deal, isConditional])
+  const [conditions, setConditions] = useState('')
+  const [clientNeeds, setClientNeeds] = useState('')
+  const [financeDate, setFinanceDate] = useState('')
+  // Filled in once, when the template is chosen, and never again - otherwise a
+  // rebuild would wipe out whatever somebody had just typed over the top.
+  const seeded = useRef('')
+  useEffect(() => {
+    if (!isConditional || seeded.current === templateId) return
+    seeded.current = templateId
+    setConditions(USUAL_VALUATION)
+    setClientNeeds(conditionalNeeds)
+  }, [isConditional, templateId, conditionalNeeds])
+
+  const asList = (v: string) => v.split('\n').map(x => x.trim()).filter(Boolean)
   const isFormalApproval = templateId === 'formal_approval'
   // THE RATE THIS EMAIL CONFIRMS.
   //
@@ -395,6 +431,12 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
       valuation, businessDays, fixedTerm, valuationAmount,
       sentWith: JSON.stringify(sentWithKeys),
       documents: JSON.stringify(docKeys),
+      conditions: JSON.stringify(asList(conditions)),
+      clientNeeds: JSON.stringify(asList(clientNeeds)),
+      financeDate,
+      // The preview cannot see the file picker's contents, so it says what the
+      // send will say: a letter is attached only once one actually is.
+      letterAttached: files.length > 0 ? 'yes' : 'no',
       // Ignored by the route for a template that does not pick its sender.
       brokerKey, brandId, calendly,
     })
@@ -426,6 +468,7 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
     }
   }, [deal.id, templateId, overrides, extra, expiry, insuranceAmount, brokerKey, brandId, calendly,
       valuation, sentWithKeys, businessDays, fixedTerm, docKeys,
+      conditions, clientNeeds, financeDate, files.length,
       valuationAmount])
 
   // Redrawn as you tick. Typing is debounced so the free text box does not
@@ -441,7 +484,7 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
   const answers = JSON.stringify([
     deal.id, templateId, overrides, extra, expiry, insuranceAmount,
     brokerKey, brandId, calendly, valuation, sentWithKeys, businessDays,
-    fixedTerm, docKeys, valuationAmount,
+    fixedTerm, docKeys, valuationAmount, conditions, clientNeeds, financeDate, files.length,
   ])
   useEffect(() => {
     const t = setTimeout(() => { latest.current() }, 250)
@@ -484,6 +527,9 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
       body.set('businessDays', businessDays)
       body.set('fixedTerm', fixedTerm)
       body.set('documents', JSON.stringify(docKeys))
+      body.set('conditions', JSON.stringify(asList(conditions)))
+      body.set('clientNeeds', JSON.stringify(asList(clientNeeds)))
+      body.set('financeDate', financeDate)
       body.set('brokerKey', brokerKey)
       body.set('brandId', brandId)
       body.set('calendly', calendly)
@@ -646,6 +692,58 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
                 <Shout className="mt-5">The new expiry the lender granted</Shout>
                 <input type="date" value={expiry} onChange={e => setExpiry(e.target.value)}
                   className="border border-[#E3E6E8] rounded-lg px-2.5 py-1.5 text-[12.5px]" />
+              </>
+            )}
+
+            {/* THE CONDITIONAL APPROVAL'S TWO LISTS.
+                *
+                * One line each, blank lines ignored. Typed rather than ticked
+                * because a lender's conditions are a lender's words - Fabio,
+                * 30 Nov 2026: "make sure we can change wording on conditions."
+                *
+                * Both start filled in: the valuation sentence that is on nearly
+                * every conditional approval, and whatever this deal is already
+                * chasing on the Documents tab. Both are then edited freely, and
+                * clearing one removes its heading from the email entirely. */}
+            {isConditional && (
+              <>
+                <Shout className="mt-5">Conditions we are working through</Shout>
+                <textarea value={conditions} onChange={e => setConditions(e.target.value)}
+                  rows={4} spellCheck
+                  placeholder={'One condition per line.\nSatisfactory valuation of the property...'}
+                  className="w-full border border-[#E3E6E8] rounded-lg px-3 py-2 text-[12.5px] leading-relaxed resize-y min-h-20" />
+                <p className="mt-1 text-[11px] text-faint leading-snug">
+                  The lender&rsquo;s conditions, in their words. One per line. Leave it empty and
+                  the section is left out.
+                </p>
+
+                <Shout className="mt-5">What we need from you</Shout>
+                <textarea value={clientNeeds} onChange={e => setClientNeeds(e.target.value)}
+                  rows={4} spellCheck
+                  placeholder={'One per line.\nSigned contract of sale, with all pages and annexures'}
+                  className="w-full border border-[#E3E6E8] rounded-lg px-3 py-2 text-[12.5px] leading-relaxed resize-y min-h-20" />
+                <p className="mt-1 text-[11px] text-faint leading-snug">
+                  Started from what this deal is already waiting on. Edit it freely &mdash; this
+                  is a copy, the Documents tab is not changed.
+                </p>
+
+                {/* TWO DATES THAT DO DIFFERENT WORK. The finance date is the
+                    contract's and belongs to their solicitor; the expiry is the
+                    lender's. Neither is on the deal, and an empty one simply
+                    does not print. */}
+                <Shout className="mt-5">Dates</Shout>
+                <div className="flex gap-2 flex-wrap items-center">
+                  <input value={financeDate} onChange={e => setFinanceDate(e.target.value)}
+                    placeholder="Finance date — 12 December 2026"
+                    className="flex-1 min-w-48 border border-[#E3E6E8] rounded-lg px-2.5 py-1.5 text-[12.5px]" />
+                  <input value={expiry} onChange={e => setExpiry(e.target.value)}
+                    placeholder="Approval expires — 26 February 2027"
+                    className="flex-1 min-w-48 border border-[#E3E6E8] rounded-lg px-2.5 py-1.5 text-[12.5px]" />
+                </div>
+                <p className="mt-1 text-[11px] text-faint leading-snug">
+                  Both optional. A refinance usually has no finance date. Left blank, the
+                  paragraph is left out rather than printed empty.
+                </p>
               </>
             )}
 

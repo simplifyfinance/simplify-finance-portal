@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { TEMPLATES } from './milestone-emails'
+import { assembleMilestoneEmail } from './milestone-send'
 
 // THE CLIENT EMAILS ARE OUTSIDE THE LOCK, AND THE BROWSER NEVER WRITES ONE.
 //
@@ -120,7 +121,27 @@ describe('the browser posts the deal, never the email', () => {
     const allowed = ['dealId', 'template', 'overrides', 'extra', 'expiry',
                      'insuranceAmount', 'brandId', 'brokerKey', 'calendly', 'file',
                      'valuation', 'sentWith', 'documents', 'businessDays', 'fixedTerm',
-                     'valuationAmount', 'contacts']
+                     'valuationAmount', 'contacts',
+                     // 1 DEC 2026, AND THEY ARE A THIRD CLASS, SAID OUT LOUD.
+                     //
+                     // conditions and clientNeeds are the first things posted
+                     // from this screen that are free text AND land inside the
+                     // email's HTML. Fabio asked for it deliberately: "make
+                     // sure we can change wording on conditions" - a lender's
+                     // conditions are that lender's words and the portal has no
+                     // list it could honestly generate them from.
+                     //
+                     // SO THE BROWSER MAY SEND WORDS AND MAY NOT SEND MARKUP.
+                     // asWords() in lib/conditional-approval-email.ts escapes
+                     // every one of them before it reaches the HTML, which is
+                     // the test two lines below. Without that escaping these do
+                     // not belong on this list at all.
+                     //
+                     // financeDate is a typed date, like expiry.
+                     'conditions', 'clientNeeds', 'financeDate',
+                     // Not a sentence and not a choice - 'yes' or 'no', and the
+                     // SEND ignores it entirely and looks at the actual files.
+                     'letterAttached']
     const extra = posted.filter(k => !allowed.includes(k))
     expect(extra, 'anything else on this form is something a browser could put in a client email')
       .toEqual([])
@@ -170,5 +191,31 @@ describe('the letter is compulsory for the ones that promise it', () => {
     // arrives. It reads the flag off the record it was given.
     expect(route).toContain('template.letterRequired')
     expect(route).not.toMatch(/templateId === 'final_checkin'/)
+  })
+})
+
+
+// THE TWO FREE-TEXT LISTS CANNOT CARRY MARKUP.
+//
+// They are the only things a browser types that land inside a client email's
+// HTML, so they are escaped at the point they are built - not sanitised later,
+// and not trusted because the person typing is signed in.
+describe('typed conditions are words, never markup', () => {
+  it('a tag arrives as text', () => {
+    const out = assembleMilestoneEmail({
+      deal: {
+        id: 'd1', deal_name: 'X 2026',
+        fact_find_data: { applicants: [{ firstName: 'A', emailPersonal: 'a@b.com' }] },
+        lo_data: { recommendedLender: 'CBA' },
+        offer_accepted_at: '2026-11-01',
+      },
+      templateId: 'conditional_approval', rules: {},
+      sender: { name: 'K', email: 'k@example.com', phone: '' },
+      conditions: ['<script>alert(1)</script>'],
+      clientNeeds: ['<a href="http://evil.example">click</a>'],
+    })!
+    expect(out.html).not.toContain('<script>')
+    expect(out.html).not.toContain('<a href="http://evil.example"')
+    expect(out.html).toContain('&lt;script&gt;')
   })
 })

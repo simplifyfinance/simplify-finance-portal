@@ -153,6 +153,28 @@ function keysFrom(raw: any): string[] {
   } catch { return [] }
 }
 
+/**
+ * THE CONDITIONAL APPROVAL'S TWO LISTS, AS TYPED.
+ *
+ * Unlike the offer accepted email's documents, these are NOT looked up - the
+ * lender's conditions are the lender's words and the screen lets them be
+ * edited, so what was read on the preview has to be what is sent. Anything that
+ * is not a list of strings is an empty list, never a guess.
+ */
+function conditionalChoices(get: (k: string) => any) {
+  const list = (raw: any): string[] => {
+    try {
+      const parsed = JSON.parse(txt(raw) || '[]')
+      return Array.isArray(parsed) ? parsed.map(txt).filter(Boolean) : []
+    } catch { return [] }
+  }
+  return {
+    conditions: list(get('conditions')),
+    clientNeeds: list(get('clientNeeds')),
+    financeDate: txt(get('financeDate')),
+  }
+}
+
 function offerAcceptedChoices(get: (k: string) => any, deal: any) {
   const raw = txt(get('valuation'))
 
@@ -331,6 +353,10 @@ export async function GET(req: NextRequest) {
     expiry: txt(req.nextUrl.searchParams.get('expiry')),
     insuranceAmount: txt(req.nextUrl.searchParams.get('insuranceAmount')),
     ...offerAcceptedChoices(k => req.nextUrl.searchParams.get(k), deal),
+    ...conditionalChoices(k => req.nextUrl.searchParams.get(k)),
+    // THE PREVIEW HAS NO FILE YET. A preview that drew "the approval is
+    // attached" and then sent without one would be the lie this email avoids.
+    letterAttached: txt(req.nextUrl.searchParams.get('letterAttached')) === 'yes',
   })
   if (!built) return NextResponse.json({ error: 'Unknown template.' }, { status: 400 })
 
@@ -473,6 +499,10 @@ export async function POST(req: NextRequest) {
     expiry: txt(form.get('expiry')),
     insuranceAmount: txt(form.get('insuranceAmount')),
     ...offerAcceptedChoices(k => form.get(k), deal),
+    ...conditionalChoices(k => form.get(k)),
+    // WHAT IS GENUINELY ON THIS SEND, not what the screen hoped for. Read off
+    // the form directly because the attachments are gathered further down.
+    letterAttached: form.getAll('file').some(f => f instanceof File && f.size > 0),
   })
   if (!built) return NextResponse.json({ error: 'Unknown template.' }, { status: 400 })
 

@@ -69,8 +69,24 @@ export type ConditionalContext = {
 }
 
 const txt = (v: any) => String(v ?? '').trim()
+
+// WORDS, NEVER MARKUP.
+//
+// 1 Dec 2026. These two lists are the only things in any milestone email that
+// arrive as free text from a browser AND land inside the HTML - everything else
+// posted from the send screen is an id, a key or a figure, which is the rule
+// lib/emails-survive-the-lock.test.ts exists to hold.
+//
+// Fabio asked for the wording to be editable and he is right: a lender's
+// conditions are that lender's words. So the browser may send words. It may not
+// send a tag, a link or a style, and escaping here is what makes those two
+// different things rather than the same thing.
+const asWords = (v: any) => txt(v)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+
 const lines = (v: any): string[] =>
-  (Array.isArray(v) ? v : []).map(txt).filter(Boolean)
+  (Array.isArray(v) ? v : []).map(asWords).filter(Boolean)
 
 export function buildConditionalApprovalEmail(ctx: ConditionalContext): {
   subject: string; html: string; plainText: string

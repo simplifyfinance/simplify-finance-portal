@@ -24,7 +24,10 @@ import {
 import {
   settlementRows, settlementNumbersGaps, numbersWorthSending, surplusGoesTo,
 } from './the-settlement-numbers'
+import { longDate as officeLongDate } from './same-date-everywhere'
 import { handoverLine } from './who-has-you-now'
+import { buildConditionalApprovalEmail, USUAL_VALUATION, USUAL_TELL_US }
+  from './conditional-approval-email'
 import { brokerLabel } from './broker-key'
 import { securitiesOf } from './box-security'
 import { isPurchase, isRefinance, settlementDate } from './settlement'
@@ -77,6 +80,20 @@ export type AssembleInput = {
   documents?: string[]
   /** The term to offer where the fixed rate block is ticked on. */
   fixedTerm?: string
+  /**
+   * THE LENDER'S CONDITIONS, IN THEIR WORDS - conditional approval only.
+   *
+   * Typed, never derived. Fabio, 30 Nov 2026: "make sure we can change wording
+   * on conditions." A lender's conditions are a lender's conditions; the portal
+   * has no list it could honestly generate them from.
+   */
+  conditions?: string[]
+  /** What the client has to send. Starts from the Documents tab, then edited. */
+  clientNeeds?: string[]
+  /** The contract's finance date, typed - no deal column holds one. */
+  financeDate?: string
+  /** Whether the lender's letter is actually attached to this send. */
+  letterAttached?: boolean
   deal: any
   templateId: TemplateId
   // Answers already loaded for THIS deal's lender. An empty object is a lender
@@ -147,12 +164,24 @@ export type Assembled = {
 const MONTHS = ['January','February','March','April','May','June',
                 'July','August','September','October','November','December']
 
+/**
+ * A DATE IN AN EMAIL, READ THE WAY SYDNEY READS IT.
+ *
+ * 1 Dec 2026. This was its own little clock - new Date(), then getUTCDate() -
+ * and that is wrong for anything a person TYPES. "26 February 2027" is parsed
+ * as midnight wherever the machine is: on a Sydney laptop that is still the
+ * 25th in UTC, so the email said the 25th. The same build printed the 26th on
+ * the server, which is how it passed every test ever written for it.
+ *
+ * It only ever bit typed dates. A date picker sends yyyy-mm-dd, which parses as
+ * UTC midnight and came out right by luck.
+ *
+ * So it uses the portal's one clock, which formats in the office's own zone -
+ * see lib/same-date-everywhere.ts, and scripts/check-one-clock.sh, which exists
+ * because this is the second time a second clock has grown here.
+ */
 export function longDate(v: any): string {
-  const s = txt(v)
-  if (!s) return ''
-  const d = new Date(s)
-  if (Number.isNaN(d.getTime())) return ''
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`
+  return officeLongDate(v)
 }
 
 // WHEN THE PRE-APPROVAL RUNS OUT. Off the lender's own validity period, from
@@ -215,6 +244,10 @@ export function blocksFor(deal: any, templateId: TemplateId,
   // that could be turned on or off, so the honest answer is an empty list and
   // the screen draws no section at all.
   if (templateId === 'final_checkin') return []
+  // NOR IS THIS ONE. The conditional approval is two typed lists and two dates,
+  // not sentences that turn on and off - and falling through to the pre-approval
+  // checklist is exactly the accident the note above describes, a second time.
+  if (templateId === 'conditional_approval') return []
   // Three of its own, and none of them from the pre-approval checklist. See
   // the note above about what the final check-in inherited by accident.
   if (templateId === 'offer_accepted') return offerAcceptedBlocks(deal)
@@ -471,6 +504,33 @@ export function assembleMilestoneEmail(input: AssembleInput): Assembled | null {
         + 'left out. Add them to the box below for now.')
       built = monthInEmail(ctx)
     }
+  } else if (template.id === 'conditional_approval') {
+    // THE BUILDER EXISTED FOR A DAY WITH NOTHING CALLING IT.
+    //
+    // 1 Dec 2026. The email, its tests and its place in the menu all shipped on
+    // 30 November; this branch did not, so choosing Conditional approval fell
+    // through to the else below and sent a PRE-APPROVAL. Every test passed,
+    // because every test asked the builder directly and none of them asked the
+    // menu. See lib/every-template-reaches-its-own-email.test.ts, which is the
+    // test that would have caught it.
+    built = buildConditionalApprovalEmail({
+      brand,
+      clientNames,
+      lenderName,
+      property: propertyAddressOf(deal),
+      // SAID ONLY WHEN IT IS TRUE. A lender often approves days before the
+      // letter arrives, so the email says "we will send their letter through as
+      // soon as we have it" rather than claiming an attachment that is not there.
+      letterAttached: !!input.letterAttached,
+      conditions: input.conditions || [],
+      clientNeeds: input.clientNeeds || [],
+      financeDate: txt(input.financeDate),
+      expiry: longDate(input.expiry) || txt(input.expiry),
+      senderName: input.sender.name,
+      senderEmail: input.sender.email,
+      senderPhone: input.sender.phone,
+      senderWeb: brandWeb(brand),
+    })
   } else if (template.id === 'formal_approval') {
     // The other side only goes on the copy line when the block is on, which is
     // the same condition the sentence in the email is written under. One
