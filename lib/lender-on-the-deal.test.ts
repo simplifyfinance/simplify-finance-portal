@@ -20,7 +20,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'fs'
-import { optionOnTheDeal, optionGap, lenderOnTheDeal } from './client-agreement'
+import { optionOnTheDeal, optionGap, lenderOnTheDeal, labelOnTheDeal } from './client-agreement'
 import { dealRow, splitsOf } from './deal-structure'
 import { dealFacts } from './deal-facts'
 
@@ -216,5 +216,68 @@ describe('the rule, so it cannot come back', () => {
   it('and it answers the question', () => {
     expect(lenderOnTheDeal(LO)).toBe('ubank')
     expect(lenderOnTheDeal({ ...LO, clientAgreedLender: 'Yes', clientChosenLender: '' })).toBe('Macquarie')
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// IAN DAVIES 2026, 1 DECEMBER 2026.
+//
+// The deal card said MA Money. Option 1 said MA Money. The deal structure strip
+// said Bankwest - and the split under it carried Expat Prime, which is MA
+// Money's product. The compliance pack had already gone out naming Bankwest.
+//
+// `recommendedLender` is a second copy of a name that lives on the option. It
+// is written when somebody presses "Set as recommended", and NOT when they
+// change the Lender dropdown on the option itself. Every figure followed the
+// change; the name did not.
+//
+// A wrong name under right figures is the quiet kind. Nothing looks broken.
+describe('the lender follows the option, not the copy saved beside it', () => {
+  // Exactly the shape of that deal: the id still points at option 1, option 1
+  // now says MA Money, and the saved string was left at Bankwest.
+  const edited = {
+    recommendedOptionId: 'opt-1',
+    recommendedLender: 'Bankwest',
+    lenders: [
+      { id: 'opt-1', lenderName: 'MA Money', productName: 'Expat Prime' },
+      { id: 'opt-2', lenderName: 'ubank', productName: 'Neat' },
+    ],
+  }
+
+  it('reads the name off the option the deal is on', () => {
+    expect(lenderOnTheDeal(edited)).toBe('MA Money')
+  })
+
+  it('so the name and the product can never describe different banks', () => {
+    expect(labelOnTheDeal(edited)).toBe('MA Money — Expat Prime')
+  })
+
+  // THE CLIENT'S OWN DECISION STILL WINS. This fix must not reach past it.
+  it('a client who went elsewhere still beats the recommendation', () => {
+    const theirs = {
+      ...edited,
+      clientAgreedLender: 'No',
+      clientChosenLender: 'ubank',
+    }
+    expect(lenderOnTheDeal(theirs)).toBe('ubank')
+  })
+
+  // AND THE FALLBACK IS STILL THERE, for the two cases where no option
+  // resolves: an id pointing at a deleted option with two banks of the same
+  // name left, and an LO with no options on it at all.
+  it('falls back to the saved name when no option resolves', () => {
+    expect(lenderOnTheDeal({ recommendedLender: 'Bankwest', lenders: [] })).toBe('Bankwest')
+    expect(lenderOnTheDeal({
+      recommendedLender: 'Bankwest',
+      lenders: [
+        { id: 'a', lenderName: 'Bankwest', productName: 'Simple' },
+        { id: 'b', lenderName: 'Bankwest', productName: 'Package' },
+      ],
+    })).toBe('Bankwest')
+  })
+
+  it('and says nothing at all when there is nothing to say', () => {
+    expect(lenderOnTheDeal({})).toBe('')
+    expect(lenderOnTheDeal(null)).toBe('')
   })
 })

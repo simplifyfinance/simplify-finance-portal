@@ -110,6 +110,30 @@ export function agreementFields(lo: any): {
 export function lenderOnTheDeal(lo: any): string {
   const a = clientAgreement(lo)
   if (a.agreed === 'No' && a.chosen) return a.chosen
+
+  // THE OPTION'S OWN NAME, NOT THE COPY SAVED BESIDE IT.
+  //
+  // Ian Davies 2026, 1 Dec 2026. The deal card said MA Money. Option 1 said MA
+  // Money. The deal structure strip said Bankwest - and the split underneath it
+  // carried Expat Prime, which is MA Money's product. Ellesse found it because
+  // the compliance pack had gone out naming the lender we were no longer with.
+  //
+  // `recommendedLender` is a second copy of a fact that lives on the option.
+  // It is written when somebody presses "Set as recommended" or changes the
+  // recommendation picker - and NOT when they change the Lender dropdown on the
+  // option itself, which is what happened here. Every figure follows the
+  // option; the name was left behind.
+  //
+  // A wrong name under right figures is the quiet kind: it reads as a deal with
+  // Bankwest at MA Money's rate, and nothing on the screen looks broken.
+  //
+  // So the name is read FROM the recommended option, and the saved string is
+  // only a fallback for when no option resolves - two options from the same
+  // bank with nothing saying which, or an option that has been deleted. That
+  // fixes every deal already in this state with nothing to migrate.
+  const onTheOption = txt(recommendedOption(lo)?.lenderName)
+  if (onTheOption) return onTheOption
+
   return txt(lo?.recommendedLender)
 }
 
@@ -174,7 +198,8 @@ export function optionGap(lo: any): string {
 export function lenderSourceOnTheDeal(lo: any): string {
   const a = clientAgreement(lo)
   if (a.agreed !== 'No' || !a.chosen) return 'from the LO'
-  const rec = txt(lo?.recommendedLender)
+  // The one it replaced, read the same way - off the option, not off the copy.
+  const rec = txt(recommendedOption(lo)?.lenderName) || txt(lo?.recommendedLender)
   return rec ? `the client's choice, over ${rec}` : `the client's choice`
 }
 
