@@ -20,7 +20,7 @@ import { reached } from './the-seven-steps'
 
 const txt = (v: any) => String(v ?? '').trim()
 
-export type TemplateId = 'preapproval' | 'preapproval_extension' | 'formal_approval'
+export type TemplateId = 'preapproval' | 'preapproval_extension' | 'conditional_approval' | 'formal_approval'
   | 'final_checkin' | 'offer_accepted'
   // THE SETTLEMENT FIVE, 17 Nov 2026. Same dropdown, same preview, same copy
   // and paste - Fabio: "Look at how we do the templates. There's a little drop
@@ -102,6 +102,17 @@ export const TEMPLATES: MilestoneTemplate[] = [
   { id: 'offer_accepted', name: 'Offer accepted', letterRequired: false, copySettlements: false, picksSender: false },
   { id: 'preapproval', name: 'Pre-approval', letterRequired: true, copySettlements: false, picksSender: false },
   { id: 'preapproval_extension', name: 'Pre-approval extension', letterRequired: true, copySettlements: false, picksSender: false },
+  // THE SIXTH, 1 Dec 2026, and the gap Cath found on an ANZ deal. There was a
+  // pre-approval and an extension and nothing in between, so a conditional
+  // approval went out on a letter written for somebody who had not found a
+  // house yet - "once you have an offer accepted", "if there are any properties
+  // that interest you". By conditional approval they have found it.
+  //
+  // THE LETTER IS NOT REQUIRED ON THIS ONE. A lender often conditionally
+  // approves on the phone or in their portal days before the letter arrives,
+  // and the email is worth sending then. It says "we will send their letter
+  // through as soon as we have it" instead of claiming an attachment.
+  { id: 'conditional_approval', name: 'Conditional approval', letterRequired: false, copySettlements: false, picksSender: false },
   { id: 'formal_approval', name: 'Formal approval', letterRequired: true, copySettlements: true, picksSender: false },
   // NONE OF THE FIVE CARRIES A LENDER'S LETTER. They announce what WE are doing
   // - documents are out, here are the numbers, the date is set, it is done.
@@ -247,6 +258,25 @@ function readiness(deal: any, t: MilestoneTemplate): { state: MenuState; note: s
     return already
       ? { state: 'sent', note: sentNote }
       : { state: 'ready', note: `approved ${when(deal.formal_approval_at)}` }
+  }
+
+  // READY FROM THE OFFER BEING ACCEPTED UNTIL FORMAL APPROVAL LANDS.
+  //
+  // There is no conditional_approval_at column and this does not need one: a
+  // conditional approval sits between an accepted offer and a formal approval,
+  // and both of those are already recorded. Adding a date somebody has to
+  // remember to fill in would be a third thing that goes stale.
+  //
+  // It can be sent more than once - a lender adds a condition, or the first one
+  // went before the letter arrived - so a sent one still reads as ready.
+  if (t.id === 'conditional_approval') {
+    if (deal?.formal_approval_at) {
+      return { state: 'not_yet', note: 'already formally approved' }
+    }
+    if (!deal?.offer_accepted_at) return { state: 'not_yet', note: 'no offer accepted yet' }
+    return already
+      ? { state: 'ready', note: `${sentNote} \u00b7 can be sent again` }
+      : { state: 'ready', note: `offer accepted ${when(deal.offer_accepted_at)}` }
   }
 
   if (t.id === 'preapproval') {

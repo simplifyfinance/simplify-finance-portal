@@ -20,7 +20,7 @@ const sent = (template: any, at: string, by = 'Katie Amos'): SentEmail => ({
 })
 
 describe('the catalogue', () => {
-  it('is ten, and there is still no conditional approval template', () => {
+  it('is eleven, and the conditional approval is one of them now', () => {
     // 9 Oct 2026: the final check-in joined them, for a client who has gone
     // quiet after the borrowing capacity. It leads the list because it is the
     // earliest point a deal can reach it - TEMPLATES is in the order a deal
@@ -33,11 +33,20 @@ describe('the catalogue', () => {
     // them - documents out, numbers, booked, settled, a month later. The formal
     // approval is NOT among them: the spec makes the approval and the welcome
     // one email, so it was extended rather than duplicated.
+    //
+    // 1 DEC 2026: the conditional approval joined them, and the line above that
+    // said it never would is why this comment is worth reading. Fabio said in
+    // September that there was no such template; in December Cath hit an ANZ
+    // deal that needed one and the pre-approval did not fit, because every line
+    // of it is about a house the client has not found yet.
+    //
+    // It sits between the extension and the formal approval, which is where a
+    // deal lives it.
     expect(TEMPLATES.map(t => t.id))
       .toEqual(['final_checkin', 'offer_accepted', 'preapproval', 'preapproval_extension',
-        'formal_approval', 'loan_documents', 'settlement_numbers', 'settlement_booked',
-        'settled', 'month_in'])
-    expect(templateById('conditional_approval')).toBeNull()
+        'conditional_approval', 'formal_approval', 'loan_documents', 'settlement_numbers',
+        'settlement_booked', 'settled', 'month_in'])
+    expect(templateById('conditional_approval')).not.toBeNull()
   })
 
   // The ones whose body says "please find attached". An email that says that
@@ -104,8 +113,11 @@ describe('what has already gone out', () => {
     expect(next.slice(0, 2)).toEqual(emailsSent(deal))
   })
 
+  // The fixture used to be 'conditional_approval', which existed only as a
+  // template nobody had built. It is a real one as of 1 Dec 2026, so the test
+  // needs a name that really is not a template - otherwise it proves nothing.
   it('drops a template that no longer exists rather than listing it', () => {
-    expect(emailsSent({ emails_sent: [sent('conditional_approval', '2026-09-01T00:00:00Z')] }))
+    expect(emailsSent({ emails_sent: [sent('a_template_we_removed', '2026-09-01T00:00:00Z')] }))
       .toEqual([])
   })
 
@@ -132,7 +144,7 @@ describe('what is ready on a deal', () => {
 
     // Listed rather than hidden - a missing button is a question, a greyed one
     // is an answer.
-    expect(menu).toHaveLength(10)
+    expect(menu).toHaveLength(11)
     for (const i of menu) expect(i.note).not.toBe('')
   })
 
@@ -202,6 +214,10 @@ describe('the menu reads in a useful order', () => {
       ['offer_accepted', 'ready'],
       ['final_checkin', 'ready'],
       ['preapproval', 'sent'],
+      // NOT YET, BECAUSE IT IS ALREADY TOO LATE. A conditional approval on a
+      // deal the lender has formally approved would be a step backwards, so it
+      // says so rather than offering itself.
+      ['conditional_approval', 'not_yet'],
       // The settlement five are last and say why: this deal is formally
       // approved and has not reached any of them. Listed rather than hidden,
       // in the order a deal lives them, which is how somebody reads a history.

@@ -239,9 +239,9 @@ describe('every template can say its own name', () => {
   // happened to be spelled out.
   it('every name a person reads on the send screen is here', () => {
     expect(TEMPLATES.map(t => t.name).sort()).toEqual(
-      ['Final check-in', 'Formal approval', 'Loan documents', 'Offer accepted', 'One month in',
-       'Pre-approval', 'Pre-approval extension', 'Settled', 'Settlement booked',
-       'Settlement numbers'])
+      ['Conditional approval', 'Final check-in', 'Formal approval', 'Loan documents',
+       'Offer accepted', 'One month in', 'Pre-approval', 'Pre-approval extension', 'Settled',
+       'Settlement booked', 'Settlement numbers'])
   })
 
   it('no two share one, and none is blank', () => {

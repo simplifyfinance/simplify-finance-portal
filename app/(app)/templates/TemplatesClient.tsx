@@ -13,6 +13,10 @@ const MILESTONE_BLURB: Record<TemplateId, string> = {
     + 'without closing the door. Always available \u2014 no milestone to wait for.',
   preapproval: 'Confirms the pre-approval and what the client needs once an offer is accepted.',
   preapproval_extension: 'A new expiry on a pre-approval that has already been sent.',
+  conditional_approval: 'The lender has approved the property subject to conditions. Says what '
+    + 'conditional means, keeps the lender\u2019s conditions apart from what the client has to send, '
+    + 'and carries the finance date and the expiry. Every condition is typed in the lender\u2019s '
+    + 'own words, and it can go before their letter arrives.',
   formal_approval: 'The lender\u2019s full approval, with settlements copied in.',
   offer_accepted: 'A pre-approved client has had an offer accepted. Confirms the valuation, the '
     + 'final purchase numbers and the loan, and chases what is still outstanding. Always '
