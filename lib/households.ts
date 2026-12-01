@@ -38,11 +38,76 @@ export function householdOf(applicant: any): HouseholdId {
   return (HOUSEHOLD_IDS as string[]).includes(h) ? (h as HouseholdId) : '1'
 }
 
+// --- WHO LIVES WHERE, WITHOUT BEING ASKED -----------------------------------
+//
+// 1 Dec 2026, from settlements: "Dependants currently show as one shared field.
+// On a joint application where the applicants aren't a couple, like siblings,
+// it reads as if they share dependants."
+//
+// They were right, and the split they wanted was already built - in September,
+// behind a dropdown called Household on the applicant panel that nobody ever
+// opened. A feature nobody can find is a feature nobody has.
+//
+// The first attempt at fixing that was a blue banner asking the question.
+// Fabio: "see another fucking warning making the screen busy!!" Also right. The
+// form already holds the answer, so it should not be asking.
+//
+// SO IT IS DERIVED, AND SILENT. Two or three applicants, every one of them has
+// answered their relationship status, and not one of them is named as another's
+// partner - those are separate households, and the dependants box simply draws
+// one per person instead of one for the deal.
+//
+// FOUR THINGS STOP IT, every one of them a person's actual answer:
+//   - somebody is named as somebody else's partner      (a couple is one home)
+//   - anybody has set Household by hand                 (a choice always wins)
+//   - householdsDismissed is yes                        (the old "they live
+//                                                        together" button)
+//   - a relationship status is blank                    (a blank is not evidence
+//                                                        of anything)
+//
+// MEASURED BEFORE IT WAS BUILT, on the live book: 5 joint deals of 223 change
+// shape, and 2 of those have a dependant recorded. The other 218 are untouched.
+export function separateHouseholds(ff: any): boolean {
+  if (txt(ff?.householdsDismissed) === 'yes') return false
+  const apps: any[] = Array.isArray(ff?.applicants) ? ff.applicants : []
+  if (apps.length < 2 || apps.length > MAX_HOUSEHOLDS) return false
+  // Somebody has already said where everyone lives. Never argue with that.
+  if (apps.some(a => txt(a?.household))) return false
+  if (apps.some(a => txt(a?.relatedToApplicantId))) return false
+  return apps.every(a => txt(a?.relationshipStatus) !== '')
+}
+
+/**
+ * THE HOUSEHOLD THIS APPLICANT IS IN - set by hand, or worked out.
+ *
+ * Set always wins. Otherwise separate households give each applicant their own,
+ * in the order they sit on the deal, and everything else is household 1.
+ */
+export function householdIdFor(ff: any, applicant: any, index: number): HouseholdId {
+  const set = txt(applicant?.household)
+  if ((HOUSEHOLD_IDS as string[]).includes(set)) return set as HouseholdId
+  if (separateHouseholds(ff)) return HOUSEHOLD_IDS[Math.min(index, MAX_HOUSEHOLDS - 1)]
+  return '1'
+}
+
+/**
+ * EVERY APPLICANT'S HOUSEHOLD, WRITTEN DOWN.
+ *
+ * Used the moment somebody touches the Household dropdown: what was derived
+ * becomes recorded, so moving one person cannot quietly move the others.
+ */
+export function pinHouseholds(ff: any): any[] {
+  const apps: any[] = Array.isArray(ff?.applicants) ? ff.applicants : []
+  return apps.map((a, i) => ({ ...a, household: householdIdFor(ff, a, i) }))
+}
+
 export type Household = {
   id: HouseholdId
   // In the order they appear on the deal, so Applicant 1 leads.
   people: { id: string; name: string }[]
   dependants: string
+  /** One per dependant, in the same order the boxes are drawn. */
+  ages: string[]
 }
 
 // THE SAME NAME COMPLIANCE USES, not a friendlier one.
@@ -64,10 +129,10 @@ export function householdsOf(ff: any): Household[] {
   for (const id of HOUSEHOLD_IDS) {
     const people = apps
       .map((a, i) => ({ a, i }))
-      .filter(({ a }) => householdOf(a) === id)
+      .filter(({ a, i }) => householdIdFor(ff, a, i) === id)
       .map(({ a, i }) => ({ id: txt(a?.id) || `a${i}`, name: nameOf(a, i) }))
     if (people.length === 0 && id !== '1') continue
-    out.push({ id, people, dependants: dependantsFor(ff, id) })
+    out.push({ id, people, dependants: dependantsFor(ff, id), ages: dependantAgesFor(ff, id) })
   }
   return out
 }
@@ -95,6 +160,43 @@ export function dependantsFor(ff: any, id: HouseholdId): string {
   return id === '1' ? (txt(ff?.dependants) || '0') : '0'
 }
 
+/**
+ * THE AGES FOR ONE HOUSEHOLD.
+ *
+ * Household 1 falls back to the deal's own list, which is where every age ever
+ * typed already sits and where six other files still read them from.
+ */
+export function dependantAgesFor(ff: any, id: HouseholdId): string[] {
+  const per = ff?.householdDependantAges
+  const got = per && Array.isArray(per[id]) ? per[id] : null
+  if (got) return got.map(txt)
+  return id === '1' && Array.isArray(ff?.dependantAges) ? ff.dependantAges.map(txt) : []
+}
+
+/**
+ * EVERY AGE ON THE DEAL, IN HOUSEHOLD ORDER.
+ *
+ * The flat list is what the serviceability request, the missing-information
+ * check and the fact find summary read. It stays correct by being rebuilt as
+ * the households change, never by being maintained twice.
+ */
+export function allDependantAges(ff: any): string[] {
+  if (isOneHousehold(ff)) {
+    return (Array.isArray(ff?.dependantAges) ? ff.dependantAges : []).map(txt)
+  }
+  return householdsOf(ff).flatMap(h =>
+    dependantAgesFor(ff, h.id).slice(0, Number(h.dependants) || 0))
+}
+
+/** Set one household's ages, and rebuild the flat list from all of them. */
+export function setDependantAges(ff: any, id: HouseholdId, ages: string[]):
+    { householdDependantAges: Record<string, string[]>; dependantAges: string[] } {
+  const per: Record<string, string[]> = { ...(ff?.householdDependantAges || {}) }
+  per[id] = (ages || []).map(txt)
+  const next = { ...ff, householdDependantAges: per }
+  return { householdDependantAges: per, dependantAges: allDependantAges(next) }
+}
+
 export function totalDependants(ff: any): number {
   if (isOneHousehold(ff)) return Number(txt(ff?.dependants) || '0') || 0
   return householdsOf(ff).reduce((n, h) => n + (Number(h.dependants) || 0), 0)
@@ -105,11 +207,24 @@ export function totalDependants(ff: any): number {
 // second opinion - it is the sum, so nothing downstream can quote a number the
 // households disagree with.
 export function setDependants(ff: any, id: HouseholdId, value: string):
-    { householdDependants: Record<string, string>; dependants: string } {
+    { householdDependants: Record<string, string>; dependants: string
+      householdDependantAges: Record<string, string[]>; dependantAges: string[] } {
   const per: Record<string, string> = { ...(ff?.householdDependants || {}) }
   per[id] = txt(value)
   const next = { ...ff, householdDependants: per }
-  return { householdDependants: per, dependants: String(totalDependants(next)) }
+  // DROP THE COUNT AND THE AGE GOES WITH IT, rather than sitting in the record
+  // as an age belonging to nobody. Raise it again and the ones already typed
+  // are still there.
+  const keep = Math.max(0, Number(txt(value)) || 0)
+  const ages = dependantAgesFor(next, id).slice(0, keep)
+  const withAges = { ...next, householdDependantAges:
+    { ...(ff?.householdDependantAges || {}), [id]: ages } }
+  return {
+    householdDependants: per,
+    dependants: String(totalDependants(next)),
+    householdDependantAges: withAges.householdDependantAges,
+    dependantAges: allDependantAges(withAges),
+  }
 }
 
 // --- moving somebody --------------------------------------------------------
@@ -128,22 +243,4 @@ export function canAddHousehold(ff: any): boolean {
 export function nextHouseholdId(ff: any): HouseholdId | null {
   const used = new Set(householdsOf(ff).map(h => h.id))
   return HOUSEHOLD_IDS.find(id => !used.has(id)) || null
-}
-
-// --- the suggestion ---------------------------------------------------------
-//
-// Offered, never applied. Fabio asked for it to be pointed out rather than
-// waited for: two applicants both recorded as Single, all under one roof, is
-// usually two households that nobody has told the portal about.
-
-export function suggestSecondHousehold(ff: any): boolean {
-  if (txt(ff?.householdsDismissed) === 'yes') return false
-  const apps: any[] = Array.isArray(ff?.applicants) ? ff.applicants : []
-  if (apps.length < 2) return false
-  if (!isOneHousehold(ff)) return false
-  // Anybody partnered to anybody else is a couple, and couples are one home.
-  if (apps.some(a => txt(a?.relatedToApplicantId))) return false
-  // Every one of them has to have actually answered, and answered Single. A
-  // blank is not evidence of anything and must not raise a suggestion.
-  return apps.every(a => /^single$/i.test(txt(a?.relationshipStatus)))
 }

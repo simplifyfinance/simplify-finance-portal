@@ -8,6 +8,7 @@
 // for a field given the answers already given, this does not call it missing.
 
 import { readMoney, annualise } from './money'
+import { isOneHousehold, householdIdFor, dependantsFor, dependantAgesFor } from './households'
 import { OFFICE } from './same-date-everywhere'
 
 export function notWorking(emp: any): boolean {
@@ -62,9 +63,47 @@ export function legalName(a: any): string {
 // though they were all aged 3.
 //
 // So one function, used by both documents, and no way for them to disagree.
-export function dependantsLine(ff: any): string {
-  const count = String(ff?.dependants ?? '').trim()
-  const ages = (Array.isArray(ff?.dependantAges) ? ff.dependantAges : [])
+/**
+ * WHOSE DEPENDANTS, WHEN THEY ARE NOT A COUPLE - 1 Dec 2026.
+ *
+ * From settlements: "On a joint application where the applicants aren't a
+ * couple, like siblings, it reads as if they share dependants." On both
+ * documents it did exactly that - the whole line printed in Applicant 1's
+ * column whether the children were his or not.
+ *
+ * Give it an index and it answers for that applicant's household. Leave the
+ * index off and it answers for the deal, which is what a couple needs and what
+ * every existing caller already means.
+ *
+ * '0' IS AN ANSWER AND BLANK IS NOT. Fabio, asked directly, chose 0: a credit
+ * assessor reading a blank cannot tell "none" from "nobody asked".
+ */
+export function dependantsLine(ff: any, applicantIndex?: number): string {
+  if (typeof applicantIndex === 'number') {
+    const apps: any[] = Array.isArray(ff?.applicants) ? ff.applicants : []
+    // ONE HOUSEHOLD IS ONE ANSWER, in the first column, exactly as it has always
+    // printed. Repeating it down the row would turn one family into two.
+    if (isOneHousehold(ff)) {
+      return applicantIndex === 0 ? lineOf(String(ff?.dependants ?? ''),
+        Array.isArray(ff?.dependantAges) ? ff.dependantAges : []) : ''
+    }
+    const a = apps[applicantIndex]
+    // Past the end of the list is not a household with nothing in it, it is no
+    // column at all - and an empty column must not print a confident "0".
+    if (!a) return ''
+    const id = householdIdFor(ff, a, applicantIndex)
+    // SHARED BY THE PEOPLE IN IT, NOT DIVIDED BETWEEN THEM. Two parents in one
+    // household each print the same two children, because they have the same
+    // two children - this splits homes, never families.
+    return lineOf(dependantsFor(ff, id), dependantAgesFor(ff, id))
+  }
+  return lineOf(String(ff?.dependants ?? ''),
+                Array.isArray(ff?.dependantAges) ? ff.dependantAges : [])
+}
+
+function lineOf(rawCount: any, rawAges: any[]): string {
+  const count = String(rawCount ?? '').trim()
+  const ages = (Array.isArray(rawAges) ? rawAges : [])
     .map((x: any) => String(x ?? '').trim()).filter(Boolean)
   if (!ages.length) return count
   // "2 - aged 4, 7". The count stays even when the ages are there, because the

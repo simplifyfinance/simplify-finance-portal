@@ -191,8 +191,14 @@ export function assessmentItems(input: BuildInput): Item[] {
   // reading as though they were all aged 3. The ages were on the deal the whole
   // time. See dependantsLine() in lib/fact-find.ts, which both documents use so
   // they cannot drift apart again.
+  //
+  // 1 Dec 2026: AND IT PUT THEM ALL IN ONE COLUMN. The whole line sat against
+  // Applicant 1 whoever the children belonged to, so two siblings read as
+  // sharing a family. Asked per column now - and a couple, being one household,
+  // still prints once in the first column exactly as it did.
   items.push({ kind: 'row', label: 'Ages of dependants',
-    cols: two((a, i) => [[{ name: A(i, 'dependants'), value: i === 0 ? dependantsLine(ff) : '' }]], applicants) })
+    cols: two((a, i) => [[{ name: A(i, 'dependants'),
+      value: dependantsLine(ff, i) }]], applicants) })
 
   items.push({ kind: 'row', label: 'Occupation',
     cols: two((a, i) => [[{ name: A(i, 'occupation'), value: s(currentOf(a.employment || [])?.occupation) }]], applicants) })

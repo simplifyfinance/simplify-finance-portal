@@ -9,7 +9,7 @@ const comp = readFileSync('app/(app)/deals/[id]/ComplianceForm.tsx', 'utf8')
 
 describe('the Fact Find', () => {
   it('offers a household against an applicant', () => {
-    expect(ff).toMatch(/updateApplicant\('household'/)
+    expect(ff).toMatch(/householdIdFor\(d, applicant, activeApplicant\)/)
   })
 
   it('only where there is somebody else and they are not a partner', () => {
@@ -26,9 +26,10 @@ describe('the Fact Find', () => {
     expect(ff).toMatch(/\.\.\.setDependants\(/)
   })
 
-  it('suggests a second household rather than waiting to be asked', () => {
-    expect(ff).toMatch(/suggestSecondHousehold\(d\)/)
-    expect(ff).toMatch(/They live together/)
+  it('splits by itself, with nothing to read and nothing to dismiss', () => {
+    expect(ff, 'the banner is gone - the box just draws one per person')
+      .not.toMatch(/suggestSecondHousehold/)
+    expect(ff).toMatch(/pinHouseholds\(prev\)/)
   })
 })
 

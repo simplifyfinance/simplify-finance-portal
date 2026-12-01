@@ -145,7 +145,15 @@ export function factFindFormItems(input: FactFindFormInput): Item[] {
     row('app.res',   'Citizenship',    applicants.map(a => ({ text: txt(a.residencyStatus) }))),
     // THE COUNT AND THE AGES. The ages were typed on 62 deals and printed
     // nowhere - see dependantsLine() in lib/fact-find.ts.
-    dependantsLine(ff) ? askRow('app.deps', 'Dependants', 1, [dependantsLine(ff)]) : null,
+    //
+    // 1 Dec 2026: ONE ROW PER COLUMN, NOT ONE ROW ACROSS THEM. It spanned both
+    // applicants, which on two people who are not a couple read as two
+    // dependants between them. A couple is one household, so it still prints
+    // one cell, in the first column, as it always has.
+    dependantsLine(ff)
+      ? row('app.deps', 'Dependants', applicants.map((_: any, i: number) => ({
+          text: dependantsLine(ff, i) })))
+      : null,
   ]))
 
   // -- 2. ADDRESS HISTORY ----------------------------------------------------

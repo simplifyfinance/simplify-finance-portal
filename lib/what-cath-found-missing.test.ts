@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { legalName, dependantsLine, fullName } from './fact-find'
+import { readFileSync } from 'fs'
 import { factFindFormItems } from './factfind-form-content'
 import { assessmentItems } from './assessment-content'
 
@@ -114,5 +115,75 @@ describe('AND SO DOES THE PERSONAL ASSESSMENT FORM', () => {
     // It printed the count. For months. On a form a client signs.
     expect(out).toContain('Ages of dependants')
     expect(out).toContain('3 - aged 4, 7, 11')
+  })
+})
+
+
+// WHOSE DEPENDANTS - 1 Dec 2026, from settlements: "On a joint application
+// where the applicants aren't a couple, like siblings, it reads as if they
+// share dependants." Both documents printed the whole line in column one.
+describe('whose dependants they are', () => {
+  const single = (id: string, name: string) =>
+    ({ id, firstName: name, lastName: 'X', relationshipStatus: 'Single' })
+  const pair = (id: string, name: string, other: string) =>
+    ({ id, firstName: name, lastName: 'X', relationshipStatus: 'De facto',
+       relatedToApplicantId: other })
+
+  const apart = {
+    applicants: [single('a1', 'Rhys'), single('a2', 'Kimberly')],
+    householdDependants: { '1': '2', '2': '0' },
+    householdDependantAges: { '1': ['7', '4'] },
+    dependants: '2', dependantAges: ['7', '4'],
+  }
+  const together = {
+    applicants: [pair('a1', 'Rhys', 'a2'), pair('a2', 'Kimberly', 'a1')],
+    dependants: '2', dependantAges: ['7', '4'],
+  }
+
+  it('gives each of two siblings their own', () => {
+    expect(dependantsLine(apart, 0)).toBe('2 - aged 7, 4')
+    expect(dependantsLine(apart, 1)).toBe('0')
+  })
+
+  it("and '0' is printed, never a blank - Fabio chose it", () => {
+    expect(dependantsLine(apart, 1), 'a blank cannot be told from nobody asking')
+      .not.toBe('')
+  })
+
+  it('a couple prints once, in the first column, exactly as it always has', () => {
+    expect(dependantsLine(together, 0)).toBe('2 - aged 7, 4')
+    expect(dependantsLine(together, 1), 'repeating it makes one family look like two')
+      .toBe('')
+  })
+
+  it('with no index it is still the deal, which is what SalesTrekker sends', () => {
+    expect(dependantsLine(apart)).toBe('2 - aged 7, 4')
+    expect(dependantsLine(together)).toBe('2 - aged 7, 4')
+  })
+
+  it('a column with nobody in it prints nothing, not a confident zero', () => {
+    expect(dependantsLine(apart, 2)).toBe('')
+  })
+
+  it('the per-person numbers add up to the one the documents send', () => {
+    const one = Number(dependantsLine(apart, 0).split(' ')[0])
+    const two = Number(dependantsLine(apart, 1))
+    expect(one + two).toBe(Number(apart.dependants))
+  })
+})
+
+// THE TWO DOCUMENTS ASK PER COLUMN.
+describe('both documents ask per column', () => {
+  const ASSESS = readFileSync('lib/assessment-content.ts', 'utf8')
+  const FORM = readFileSync('lib/factfind-form-content.ts', 'utf8')
+
+  it('the Personal Assessment Form', () => {
+    expect(ASSESS).toContain('value: dependantsLine(ff, i)')
+  })
+
+  it('the fact find', () => {
+    expect(FORM).toContain('text: dependantsLine(ff, i)')
+    expect(FORM, 'one row spanning both columns is the bug being fixed')
+      .not.toContain("askRow('app.deps'")
   })
 })

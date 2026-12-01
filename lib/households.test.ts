@@ -1,14 +1,26 @@
 import { describe, it, expect } from 'vitest'
 import { MAX_HOUSEHOLDS, householdOf, householdsOf, householdCount, isOneHousehold,
          dependantsFor, totalDependants, setDependants, canAddHousehold,
-         nextHouseholdId, suggestSecondHousehold } from './households'
+         nextHouseholdId, separateHouseholds, householdIdFor, pinHouseholds,
+         dependantAgesFor, allDependantAges, setDependantAges } from './households'
 import { expensesFor, writeExpenses, everyHousehold, movePerson } from './household-expenses'
 
 // Fabio, 17 Sep 2026: two applicants who are not a couple are two households -
 // their own dependants, their own living expenses, their own HEM benchmark.
 
 const app = (over: any = {}) => ({ id: 'a1', firstName: 'Emma', lastName: 'Byrnes', relationshipStatus: 'Single', ...over })
-const ff = (over: any = {}) => ({
+
+// A COUPLE. Two people named as each other's partner - one home, one box, and
+// that is nearly every deal in the book.
+const couple = () => [
+  app({ relationshipStatus: 'De facto', relatedToApplicantId: 'a2' }),
+  app({ id: 'a2', firstName: 'Joshua', lastName: 'Byrnes',
+        relationshipStatus: 'De facto', relatedToApplicantId: 'a1' }),
+]
+const ff = (over: any = {}) => ({ applicants: couple(), dependants: '2', ...over })
+
+// Two people who are NOT a couple and nobody has said where they live.
+const apart = (over: any = {}) => ({
   applicants: [app(), app({ id: 'a2', firstName: 'Joshua', lastName: 'Byrnes' })],
   dependants: '2', ...over,
 })
@@ -55,8 +67,9 @@ describe('two and three households', () => {
   it('will not open a household nobody can move into', () => {
     // Two people already in two households: opening a third would empty one.
     expect(canAddHousehold(two)).toBe(false)
-    // Three under one roof: one of them can leave.
-    const crowded = ff({ applicants: [app(), app({ id: 'a2' }), app({ id: 'a3' })] })
+    // Three under one roof - a couple plus somebody's mother, so they are one
+    // household and one of them can leave.
+    const crowded = ff({ applicants: [...couple(), app({ id: 'a3', relationshipStatus: 'Widowed' })] })
     expect(canAddHousehold(crowded)).toBe(true)
     expect(nextHouseholdId(crowded)).toBe('2')
   })
@@ -91,34 +104,100 @@ describe('dependants: the deal total stays the truth', () => {
   })
 })
 
-describe('the suggestion is offered, never applied', () => {
-  it('speaks up when two applicants are both Single and under one roof', () => {
-    expect(suggestSecondHousehold(ff())).toBe(true)
+// WHO LIVES WHERE, WORKED OUT RATHER THAN ASKED - 1 Dec 2026.
+//
+// The banner that used to ask this is gone. Fabio: "see another fucking warning
+// making the screen busy!!" The form already holds the answer.
+describe('separate households are noticed, not asked about', () => {
+  it('two people, neither named as the other\'s partner, are two homes', () => {
+    expect(separateHouseholds(apart())).toBe(true)
+    expect(householdCount(apart())).toBe(2)
+    expect(householdsOf(apart()).map(h => h.people.map(p => p.name)))
+      .toEqual([['Emma Byrnes'], ['Joshua Byrnes']])
   })
 
-  it('stays quiet once somebody has moved', () => {
-    expect(suggestSecondHousehold(ff({
-      applicants: [app(), app({ id: 'a2', household: '2' })] }))).toBe(false)
+  it('a couple is one home and nothing on the screen moves', () => {
+    expect(separateHouseholds(ff())).toBe(false)
+    expect(isOneHousehold(ff())).toBe(true)
   })
 
-  it('stays quiet for a couple', () => {
-    expect(suggestSecondHousehold(ff({
-      applicants: [app({ relationshipStatus: 'De facto', relatedToApplicantId: 'a2' }),
-                   app({ id: 'a2', relationshipStatus: 'De facto', relatedToApplicantId: 'a1' })] })))
-      .toBe(false)
-  })
-
-  it('NEVER speaks up on a blank relationship status - a blank is not evidence', () => {
-    expect(suggestSecondHousehold(ff({
+  it('A BLANK IS NOT EVIDENCE. Nobody is split on a question not yet answered', () => {
+    expect(separateHouseholds(apart({
       applicants: [app({ relationshipStatus: '' }), app({ id: 'a2' })] }))).toBe(false)
   })
 
-  it('stays away for good once it has been put away', () => {
-    expect(suggestSecondHousehold(ff({ householdsDismissed: 'yes' }))).toBe(false)
+  it('a choice already made always wins', () => {
+    expect(separateHouseholds(apart({
+      applicants: [app({ household: '1' }), app({ id: 'a2', household: '1' })] }))).toBe(false)
   })
 
-  it('says nothing about one applicant', () => {
-    expect(suggestSecondHousehold(ff({ applicants: [app()] }))).toBe(false)
+  it('and so does the old "they live together" answer', () => {
+    expect(separateHouseholds(apart({ householdsDismissed: 'yes' }))).toBe(false)
+  })
+
+  it('one applicant is never two homes', () => {
+    expect(separateHouseholds(apart({ applicants: [app()] }))).toBe(false)
+  })
+
+  it('four people are left alone - three is the most the screen draws', () => {
+    expect(separateHouseholds(apart({ applicants:
+      [app(), app({ id: 'a2' }), app({ id: 'a3' }), app({ id: 'a4' })] }))).toBe(false)
+  })
+
+  it('the id is derived in deal order', () => {
+    const d = apart()
+    expect(householdIdFor(d, d.applicants[0], 0)).toBe('1')
+    expect(householdIdFor(d, d.applicants[1], 1)).toBe('2')
+    expect(householdIdFor(ff(), ff().applicants[1], 1)).toBe('1')
+  })
+})
+
+// MOVING ONE PERSON MUST NOT MOVE ANYBODY ELSE.
+describe('pinning', () => {
+  it('writes down what was being worked out', () => {
+    expect(pinHouseholds(apart()).map((a: any) => a.household)).toEqual(['1', '2'])
+  })
+
+  it('and leaves a couple exactly where they were', () => {
+    expect(pinHouseholds(ff()).map((a: any) => a.household)).toEqual(['1', '1'])
+  })
+})
+
+// THE AGES FOLLOW THE HOUSEHOLD - they used to vanish when it split.
+describe('the ages', () => {
+  const one = { ...ff(), dependants: '2', dependantAges: ['7', '4'] }
+
+  it('a one household deal reads them exactly where they have always been', () => {
+    expect(dependantAgesFor(one, '1')).toEqual(['7', '4'])
+    expect(allDependantAges(one)).toEqual(['7', '4'])
+  })
+
+  it('each household keeps its own', () => {
+    const split = { ...apart(), householdDependants: { '1': '2', '2': '1' },
+                    householdDependantAges: { '1': ['7', '4'], '2': ['19'] } }
+    expect(dependantAgesFor(split, '2')).toEqual(['19'])
+    expect(allDependantAges(split)).toEqual(['7', '4', '19'])
+  })
+
+  it('the flat list is rebuilt, never maintained twice', () => {
+    const split = { ...apart(), householdDependants: { '1': '1', '2': '1' },
+                    householdDependantAges: { '1': ['7'] } }
+    const patch = setDependantAges(split, '2', ['19'])
+    expect(patch.dependantAges).toEqual(['7', '19'])
+  })
+
+  it('dropping the count drops the age with it', () => {
+    const split = { ...apart(), householdDependants: { '1': '2', '2': '0' },
+                    householdDependantAges: { '1': ['7', '4'] } }
+    const patch = setDependants(split, '1', '1')
+    expect(patch.householdDependantAges['1']).toEqual(['7'])
+    expect(patch.dependants).toBe('1')
+  })
+
+  it('and an age is never counted beyond what the count allows', () => {
+    const split = { ...apart(), householdDependants: { '1': '1', '2': '0' },
+                    householdDependantAges: { '1': ['7', '4'] } }
+    expect(allDependantAges(split)).toEqual(['7'])
   })
 })
 

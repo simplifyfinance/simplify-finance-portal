@@ -38,8 +38,9 @@ import { withDefaults } from '@/lib/record-defaults'
 import NoApplicants from '@/components/NoApplicants'
 import { useLiveColumn } from '@/components/useLiveColumn'
 import { financialYears, nextFY } from '@/lib/financial-years'
-import { householdsOf, householdOf, isOneHousehold, canAddHousehold, nextHouseholdId,
-         suggestSecondHousehold, setDependants, HOUSEHOLD_IDS } from '@/lib/households'
+import { householdsOf, householdIdFor, isOneHousehold, canAddHousehold, nextHouseholdId,
+         pinHouseholds, setDependants, setDependantAges, HOUSEHOLD_IDS,
+         type HouseholdId } from '@/lib/households'
 
 
 type Address = {
@@ -294,6 +295,10 @@ type FactFindData = {
   // Per household, used only when there is more than one. The total above stays
   // the truth for everything that already reads it - see lib/households.ts.
   householdDependants?: Record<string, string>
+  // The ages, per household, same arrangement as the counts above. The flat
+  // dependantAges stays the truth for the six files that read it and is kept as
+  // the households' lists end to end - see lib/households.ts.
+  householdDependantAges?: Record<string, string[]>
   // Somebody has said these applicants live together, so stop suggesting they
   // might not. A real answer, recorded, not a dismissal.
   householdsDismissed?: string
@@ -312,15 +317,18 @@ type FactFindData = {
 // Drop the count from three to two and the third age goes with it, rather than
 // sitting in the record as an age belonging to nobody. Raise it again and the
 // two that were there are still there.
-function dependantAgeBoxes(d: any, setD: any) {
-  const count = Math.max(0, Math.min(10, Number(String(d?.dependants ?? '0').trim()) || 0))
+//
+// 1 Dec 2026: THEY FOLLOW THE HOUSEHOLD. These were drawn only on the single
+// box, so splitting the households silently lost the one field credit keeps
+// asking for - Catherine, 27 Oct: "Number of dependants and their ages."
+function dependantAgeBoxes(d: any, setD: any, id: HouseholdId, count: number,
+                           ages: string[]) {
   if (!count) return null
-  const ages: string[] = Array.isArray(d?.dependantAges) ? d.dependantAges : []
   const setAge = (i: number, v: string) => setD((prev: any) => {
-    const next = [...(Array.isArray(prev?.dependantAges) ? prev.dependantAges : [])]
+    const next = [...(dependantAgesOf(prev, id))]
     while (next.length < count) next.push('')
     next[i] = v
-    return { ...prev, dependantAges: next.slice(0, count) }
+    return { ...prev, ...setDependantAges(prev, id, next.slice(0, count)) }
   })
   return (
     <span className="flex items-center gap-1.5 pl-2 ml-1 border-l border-gray-200">
@@ -340,6 +348,16 @@ function dependantAgeBoxes(d: any, setD: any) {
     </span>
   )
 }
+
+// What is typed right now, before this keystroke is written.
+function dependantAgesOf(ff: any, id: HouseholdId): string[] {
+  const per = ff?.householdDependantAges
+  if (per && Array.isArray(per[id])) return per[id].map((x: any) => String(x ?? ''))
+  return id === '1' && Array.isArray(ff?.dependantAges)
+    ? ff.dependantAges.map((x: any) => String(x ?? '')) : []
+}
+
+const countOf = (v: any) => Math.max(0, Math.min(10, Number(String(v ?? '0').trim()) || 0))
 
 function uid() {
   return typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)
@@ -1170,45 +1188,6 @@ export default function FactFindForm({ deal, onDataChange, onDealFieldChange, on
         + Add applicant
       </button>
 
-      {/* OFFERED, NEVER APPLIED.
-        *
-        * Two applicants both recorded as Single, all under one roof, is usually
-        * two households nobody has told the portal about - and the first anyone
-        * finds out is a serviceability assessment built on one set of living
-        * expenses. So it says so, once, and waits to be told.
-        *
-        * "They live together" is a real answer, not a dismissal: it is recorded,
-        * and it does not ask again on this deal. */}
-      {suggestSecondHousehold(d) && canAddHousehold(d) && (
-        <div className="w-full mt-3 rounded-xl border border-info-edge bg-info-bg px-4 py-3 text-[12.5px] text-info leading-relaxed">
-          <b className="text-info">
-            {d.applicants.map((a: any) => a.firstName || 'This applicant').join(' and ')} are both
-            recorded as Single.
-          </b>{' '}
-          If they do not live together they are two households, assessed on their own dependants and
-          their own living expenses.
-          <div className="flex gap-2 flex-wrap mt-2.5">
-            <button
-              onClick={() => {
-                const id = nextHouseholdId(d)
-                if (!id) return
-                const last = d.applicants.length - 1
-                setD(prev => ({ ...prev,
-                  applicants: prev.applicants.map((a: any, i: number) =>
-                    i === last ? { ...a, household: id } : a) }))
-              }}
-              className="text-[11.5px] font-semibold border border-info text-info bg-card rounded-lg px-3 py-1.5">
-              Put {d.applicants?.[d.applicants.length - 1]?.firstName || 'them'} in Household{' '}
-              {nextHouseholdId(d)}
-            </button>
-            <button onClick={() => setD(prev => ({ ...prev, householdsDismissed: 'yes' }))}
-              className="text-[11.5px] border border-line text-muted bg-card rounded-lg px-3 py-1.5">
-              They live together
-            </button>
-          </div>
-        </div>
-      )}
-
       {showAddApplicantModal && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onClick={() => setShowAddApplicantModal(false)}>
           <div className="bg-card rounded-2xl p-6 w-[420px] max-h-[80vh] overflow-y-auto shadow-xl" onClick={e => e.stopPropagation()}>
@@ -1236,7 +1215,7 @@ export default function FactFindForm({ deal, onDataChange, onDealFieldChange, on
           </div>
         </div>
       )}
-      {/* ONE BOX, OR ONE PER HOUSEHOLD.
+      {/* ONE BOX, OR ONE PER PERSON.
         *
         * The deal total is written either way and stays the truth, because
         * nineteen files read it - the BC checklist, four compliance boxes, the
@@ -1249,28 +1228,37 @@ export default function FactFindForm({ deal, onDataChange, onDealFieldChange, on
             <path strokeLinecap="round" strokeLinejoin="round" d="M17 20v-2a4 4 0 0 0-3-3.87M9 20H4v-2a4 4 0 0 1 4-4h1m5-8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zm6 4a4 4 0 1 0-8 0" />
           </svg>
           <span className="text-xs text-gray-500 whitespace-nowrap">Dependants</span>
-          <input type="number" className="w-12 text-center text-sm border-0 focus:outline-none p-0" value={d.dependants || '0'} onChange={e => setD(prev => ({ ...prev, dependants: e.target.value }))} />
+          <input type="number" className="w-12 text-center text-sm border-0 focus:outline-none p-0"
+            value={d.dependants || '0'}
+            onChange={e => setD(prev => ({ ...prev, ...setDependants(prev, '1', e.target.value) }))} />
           {/* THE AGES, IN THE SAME BOX AS THE COUNT. One small field per
               dependant, appearing only once somebody says there is one. A
               separate section further down the page would be a second place to
               answer the same question. */}
-          {dependantAgeBoxes(d, setD)}
+          {dependantAgeBoxes(d, setD, '1', countOf(d.dependants), dependantAgesOf(d, '1'))}
         </div>
       ) : (
+        /* NO BANNER, NO BUTTON, NOTHING TO DISMISS. The box simply draws one
+           per person once the form already says they are not a couple. Fabio,
+           1 Dec 2026, on the version that asked first: "see another fucking
+           warning making the screen busy!!" */
         <div className="flex items-center gap-2 flex-wrap ml-1">
           {householdsOf(d).map(h => (
             <div key={h.id} className="flex items-center gap-2 bg-card border border-gray-300 rounded-lg px-3 py-1.5">
-              <span className="text-[10px] font-bold tracking-[.05em] uppercase text-info whitespace-nowrap">
-                Household {h.id}
-              </span>
-              <span className="text-xs text-gray-400 whitespace-nowrap max-w-[150px] truncate"
+              <svg className="w-4 h-4 text-gray-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M17 20v-2a4 4 0 0 0-3-3.87M9 20H4v-2a4 4 0 0 1 4-4h1m5-8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zm6 4a4 4 0 1 0-8 0" />
+              </svg>
+              {/* THEIR NAME, NOT "HOUSEHOLD 2". The person typing knows who
+                  Rhys is; they do not know which number he was given. */}
+              <span className="text-xs font-semibold text-ink whitespace-nowrap max-w-[150px] truncate"
                     title={h.people.map(p => p.name).join(', ')}>
-                {h.people.map(p => p.name).join(', ') || 'nobody yet'}
+                {h.people.map(p => p.name.split(/\s+/)[0]).join(' & ') || `Household ${h.id}`}
               </span>
               <span className="text-xs text-gray-500 whitespace-nowrap">dependants</span>
               <input type="number" className="w-12 text-center text-sm border-0 focus:outline-none p-0"
                 value={h.dependants}
                 onChange={e => setD(prev => ({ ...prev, ...setDependants(prev, h.id, e.target.value) }))} />
+              {dependantAgeBoxes(d, setD, h.id, countOf(h.dependants), h.ages)}
             </div>
           ))}
           <span className="text-[11px] text-gray-400">{d.dependants || '0'} in total</span>
@@ -1661,10 +1649,17 @@ export default function FactFindForm({ deal, onDataChange, onDealFieldChange, on
             {d.applicants.length > 1 && !applicant.relatedToApplicantId && (
               <div>
                 <label className="text-xs text-gray-500 block mb-1">Household</label>
-                <select className={inp} value={householdOf(applicant)}
-                  onChange={e => updateApplicant('household', e.target.value)}>
+                <select className={inp} value={householdIdFor(d, applicant, activeApplicant)}
+                  onChange={e => {
+                    // PIN EVERYBODY, THEN MOVE ONE. Without this, recording a
+                    // choice for one person turns the derived split off and
+                    // quietly puts everybody else back under one roof.
+                    const v = e.target.value
+                    setD(prev => ({ ...prev, applicants: pinHouseholds(prev).map(
+                      (a: any, i: number) => i === activeApplicant ? { ...a, household: v } : a) }))
+                  }}>
                   {HOUSEHOLD_IDS
-                    .filter(id => id === householdOf(applicant)
+                    .filter(id => id === householdIdFor(d, applicant, activeApplicant)
                       || id === '1'
                       || householdsOf(d).some(h => h.id === id)
                       || id === nextHouseholdId(d))
