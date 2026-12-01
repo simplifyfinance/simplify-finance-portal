@@ -90,5 +90,9 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   // A link that names a tab still wins - the board's "open at compliance", the
   // ready-to-proceed emails, "Open BC tab" - because that is somebody asking for
   // a particular tab rather than opening the deal.
-  return <DealPageClient deal={deal as DealWithClient} initialStage={stage || 'FactFind'} userRole={userRole} />
+  // PASSED THROUGH AS IT ARRIVED, EMPTY AND ALL. The fallback used to be here,
+  // which meant the page could not tell "no tab was asked for" from "Fact Find
+  // was asked for" - and the page needs that difference to decide between the
+  // tab in the link and the stage the deal is at. See DealPageClient.
+  return <DealPageClient deal={deal as DealWithClient} initialStage={stage} userRole={userRole} />
 }

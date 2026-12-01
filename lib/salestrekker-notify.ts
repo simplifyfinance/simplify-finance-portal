@@ -391,6 +391,74 @@ export async function notifyDocumentRequest(params: {
 // assessor hears once the documents have had time to be renamed and filed. See
 // lib/docs-received.ts for the timing and app/api/docs-received for the sending.
 
+/**
+ * READY FOR REVIEW - the step before the compliance pack goes out.
+ *
+ * 1 Dec 2026. Fabio: "when we're generating these documents, they're going to
+ * the overseas staff blank. So when they input the data into SalesTrekker, they
+ * need to manually keep chasing things."
+ *
+ * So the pack stops being the first thing they see. This is: open the deal,
+ * close the gaps, THEN press Push to SalesTrekker yourself. Nothing is
+ * generated here and compliance is not marked complete - that is still the
+ * other button, and it is still pressed once.
+ *
+ * IT NAMES THE GAPS RATHER THAN ASKING FOR A REVIEW. The portal already works
+ * out what is blank - stillToConfirm() in lib/fact-find.ts, which has been
+ * printed on the summary PDF and the handover for weeks and read by nobody at
+ * the moment it would have saved an email. "Six boxes are empty, here they are"
+ * is a different instruction from "please review this".
+ *
+ * NOTHING MISSING STILL SENDS. A button that refuses on a clean fact find is a
+ * button somebody presses twice wondering why nothing happened - and "this one
+ * is ready" is worth saying out loud.
+ *
+ * THE LINK OPENS THE FACT FIND, not the deal's current stage, because that is
+ * the tab they are being asked to work on. See DealPageClient, which until
+ * today dropped the tab out of every link the portal sent.
+ */
+export async function notifyReadyForReview(params: {
+  dealId: string; dealName: string
+  clientName?: string | null; brokerName?: string | null; lenderName?: string | null
+  gaps: string[]
+  recipientEmail?: string | null; recipientName?: string | null
+  idempotencyKey?: string
+}): Promise<SendResult> {
+  const { dealId, dealName, clientName, brokerName, lenderName,
+          gaps, recipientEmail, recipientName, idempotencyKey } = params
+  const n = gaps.length
+  const gapBlock = n === 0
+    ? `<table bgcolor="#EAFAF4" style="background:#EAFAF4;border-radius:8px;padding:12px 16px;margin:0 0 16px" width="100%" cellpadding="0" cellspacing="0" border="0">
+         <tr><td style="font-family:Arial,sans-serif;font-size:13.5px;font-weight:700;padding:0 0 3px"><span style="color:#0F5E42;">Nothing is missing on the Fact Find.</span></td></tr>
+         <tr><td style="font-family:Arial,sans-serif;font-size:13px;line-height:1.55"><span style="color:#0F5E42;">Worth a look over all the same, then push it through.</span></td></tr>
+       </table>`
+    : `<table bgcolor="#FBEEEB" style="background:#FBEEEB;border-radius:8px;padding:12px 16px;margin:0 0 16px" width="100%" cellpadding="0" cellspacing="0" border="0">
+         <tr><td style="font-family:Arial,sans-serif;font-size:13.5px;font-weight:700;padding:0 0 6px"><span style="color:#9B3326;">${n} ${n === 1 ? 'thing is' : 'things are'} blank on the Fact Find</span></td></tr>
+         ${gaps.map(g => `<tr><td style="font-family:Arial,sans-serif;font-size:13px;line-height:1.6;padding:1px 0"><span style="color:#6B4440;">&bull;&nbsp; ${safeText(g)}</span></td></tr>`).join('')}
+       </table>`
+
+  const html = `${greeting(recipientName)}
+    <p>This deal is ready for you to review before it goes into SalesTrekker.</p>
+    <table bgcolor="#f5f5f3" style="background:#f5f5f3;border-radius:8px;padding:12px 16px;margin:0 0 16px" width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr><td style="color:#666;font-size:13px;padding:3px 0"><span style="color:#666;">Deal</span></td><td style="text-align:right;font-size:13px;font-weight:600;padding:3px 0">${dealName}</td></tr>
+      <tr><td style="color:#666;font-size:13px;padding:3px 0"><span style="color:#666;">Client</span></td><td style="text-align:right;font-size:13px;padding:3px 0">${clientName || ''}</td></tr>
+      <tr><td style="color:#666;font-size:13px;padding:3px 0"><span style="color:#666;">Broker</span></td><td style="text-align:right;font-size:13px;padding:3px 0">${brokerName || ''}</td></tr>
+      ${lenderName ? `<tr><td style="color:#666;font-size:13px;padding:3px 0"><span style="color:#666;">Lender</span></td><td style="text-align:right;font-size:13px;padding:3px 0">${safeText(lenderName)}</td></tr>` : ''}
+    </table>
+    ${gapBlock}
+    <p>Open the deal, fill these in, then press <strong>Push to SalesTrekker</strong> on the
+      Compliance tab. That is what generates the Fact Find, the handover notes and the page to
+      copy from &mdash; so doing it after means they come out complete.</p>
+    <table cellpadding="0" cellspacing="0" border="0" style="margin:0"><tr>
+      <td bgcolor="#2DBEFF" style="background:#2DBEFF;border-radius:8px;padding:11px 20px">
+        <a href="${siteUrl()}/deals/${dealId}?stage=FactFind" style="color:#08252F;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none">Open the Fact Find &rarr;</a>
+      </td>
+    </tr></table>`
+
+  return sendResendEmail(recipientEmail || 'info@simplifyfinance.com.au',
+    `Ready for review — ${dealName}`, html, undefined, undefined, idempotencyKey)
+}
+
 export async function notifyDocsToFile(params: {
   dealId: string; dealName: string; clientName: string; brokerName: string
   recipientEmail?: string | null; recipientName?: string | null

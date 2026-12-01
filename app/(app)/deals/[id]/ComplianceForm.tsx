@@ -1590,6 +1590,42 @@ Use the security address exactly as recorded. On a pre-approval it will already 
     setTellingThem(false)
   }
 
+  // SEND FOR REVIEW - the step before the pack goes out.
+  //
+  // 1 Dec 2026. Fabio: "my credit team is not completing all the boxes... when
+  // we're generating these documents, they're going to the overseas staff
+  // blank. So when they input the data into SalesTrekker, they need to manually
+  // keep chasing things."
+  //
+  // So this asks them to come and close the gaps FIRST, and they press Push to
+  // SalesTrekker themselves afterwards - which is what generates the Fact Find,
+  // the handover and the copy page, now complete.
+  //
+  // IT IS NOT A SECOND PUSH. Nothing is generated, nothing is attached, and
+  // compliance is NOT marked complete. One email with a list on it.
+  const [sendingReview, setSendingReview] = useState(false)
+  const [reviewSaid, setReviewSaid] = useState('')
+
+  async function sendForReview() {
+    setSendingReview(true); setReviewSaid('')
+    try {
+      const res = await fetch('/api/notify-salestrekker', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dealId: deal.id, trigger: 'ready_for_review' }),
+      })
+      const said = await res.json().catch(() => ({} as any))
+      if (!res.ok) { setReviewSaid(said?.error || 'That did not send. Try again.'); return }
+      const n = Number(said?.gaps ?? 0)
+      setReviewSaid(`Sent to ${said?.toName || 'them'} \u2014 `
+        + (n === 0 ? 'nothing missing on the Fact Find.'
+                   : `${n} ${n === 1 ? 'gap' : 'gaps'} listed.`)
+        + ' Push to SalesTrekker once they are done.')
+    } catch (e: any) {
+      setReviewSaid(`That did not send (${e?.message || 'network error'}).`)
+    }
+    setSendingReview(false)
+  }
+
   async function markComplianceComplete() {
     const nowIso = new Date().toISOString()
     const attempt = startPush(me?.name || '', new Date(), me?.id || undefined)
@@ -1957,12 +1993,37 @@ Use the security address exactly as recorded. On a pre-approval it will already 
               </div>
             ) : (
               <>
-                <button onClick={handlePushToSalesTrekker}
-                  className="bg-ink text-page px-6 py-2.5 rounded-lg text-sm font-medium hover:opacity-90 transition inline-flex items-center gap-2">
-                  Push to SalesTrekker
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
-                </button>
-                <div className="text-[11.5px] text-faint mt-2.5 max-w-[46ch]">Marks compliance complete and emails both PDFs to the compliance team.</div>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  {/* FIRST, BECAUSE IT HAPPENS FIRST. Not a gate - a clean fact
+                      find still goes straight out the other button. */}
+                  <button onClick={sendForReview} disabled={sendingReview}
+                    className="bg-info text-white px-5 py-2.5 rounded-lg text-sm font-medium hover:opacity-90 transition inline-flex items-center gap-2 disabled:opacity-40">
+                    {sendingReview ? 'Sending...' : 'Send for review'}
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+                  </button>
+                  <button onClick={handlePushToSalesTrekker}
+                    className="bg-ink text-page px-6 py-2.5 rounded-lg text-sm font-medium hover:opacity-90 transition inline-flex items-center gap-2">
+                    Push to SalesTrekker
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+                  </button>
+                </div>
+                {/* TWO LINES, ONE EACH. The second is word for word what it
+                    has always said - lib/nothing-is-lost.test.ts holds every
+                    sentence on this page to its exact wording, and rewording a
+                    description while adding a button beside it is how a page
+                    loses something nobody meant to change. */}
+                <div className="text-[11.5px] text-faint mt-2.5 max-w-[52ch] leading-relaxed">
+                  <b className="text-muted">Send for review</b> asks them to open this deal and close
+                  the gaps on the Fact Find. Nothing is generated and compliance is not marked complete.
+                </div>
+                <div className="text-[11.5px] text-faint mt-1 max-w-[52ch] leading-relaxed">
+                  Marks compliance complete and emails both PDFs to the compliance team.
+                </div>
+                {reviewSaid && (
+                  <div className="text-[11.5px] text-ink bg-info-bg border border-info-edge rounded-lg px-3 py-2 mt-2 max-w-[52ch] leading-relaxed">
+                    {reviewSaid}
+                  </div>
+                )}
                 {complianceCompletedAt && <div className="text-[11.5px] text-green-600 mt-1">✓ Compliance completed</div>}
               </>
             )}

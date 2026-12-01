@@ -98,10 +98,26 @@ const TAB_ICON: Record<string, React.ReactNode> = {
 }
 
 export default function DealPageClient({ deal, initialStage, userRole }: { deal: any; initialStage?: string; userRole?: string }) {
-  const validStages = ['FactFind', 'Statements', 'BC', 'LO', 'Compliance', 'FileNotes']
-  // Always open on the stage the progress bar marks as current, so whoever opens the deal
-  // lands where the work actually is rather than on whichever tab was viewed last.
-  const startStage = currentStage(deal)
+  const validStages = ['FactFind', 'Statements', 'BC', 'LO', 'Compliance', 'FileNotes', 'Documents']
+  // A LINK THAT NAMES A TAB OPENS ON THAT TAB.
+  //
+  // 1 Dec 2026. It did not. This read initialStage, ignored it, and opened on
+  // whatever stage the deal had reached - so every ?stage= link the portal has
+  // ever sent was quietly dropped. The board's "open at compliance", the
+  // lending-options email, "Open BC tab": all of them landed somewhere else,
+  // and validStages sat here unused, which is what gave it away.
+  //
+  // Fabio, 1 Dec 2026, on the overseas team's review link: "sometimes I look at
+  // the link on the email and say, open this deal card. When you press it, it's
+  // actually opening the portal."
+  //
+  // Checked against the list rather than trusted - it arrives in the URL. An
+  // unknown tab is no tab, not a crash and not a blank page.
+  //
+  // WITH NO TAB NAMED it still opens on the stage the deal has reached, which is
+  // the older rule and the right one for somebody just opening a deal.
+  const asked = String(initialStage || '').trim()
+  const startStage = validStages.includes(asked) ? asked : currentStage(deal)
   const [stage, setStage] = useState(startStage)
   const [dealData, setDealData] = useState(deal)
   const [editingName, setEditingName] = useState(false)

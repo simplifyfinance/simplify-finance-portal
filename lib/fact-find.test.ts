@@ -16,6 +16,7 @@ const richard = {
   addresses: [{ isCurrent: true, address: '6 Bella Vista Court', residentialStatus: 'Owner occupied with a mortgage' }],
   employment: [{ isCurrent: true, employmentType: 'PAYG', occupation: 'Investment manager',
                  employmentBasis: 'Full time', employerName: 'Roc Partners',
+                 employerAbn: '51 824 753 556', employerAddress: '1 Market St, Sydney NSW 2000',
                  employmentPriority: 'Primary', startDate: '2019-03-04' }],
   income: [{ grossSalary: '446,428.63', grossSalaryFrequency: 'Annually',
              bonusAmount: '120,000', bonusFrequency: 'Annually',

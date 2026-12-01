@@ -422,6 +422,16 @@ export function stillToConfirm(deal: any): string[] {
         if (!String(e.employerName || '').trim()) out.push(`${who} — employer`)
         if (!String(e.employmentBasis || '').trim()) out.push(`${who} — employment basis`)
       }
+      // THE TWO THE OVERSEAS TEAM CHASE MOST - 1 Dec 2026. Fabio: "my credit
+      // team is not completing all the boxes. For example, employment history,
+      // ABN, employer details, address for the employer." Both are fields on
+      // the form and neither was ever counted as missing, so a pack could go
+      // out looking complete and arrive unusable.
+      //
+      // The ABN is asked of the EMPLOYER, so it is asked whether they work for
+      // somebody or for themselves - a payslip employer has one too.
+      if (!String(e.employerAbn || '').trim()) out.push(`${who} — employer ABN`)
+      if (!String(e.employerAddress || '').trim()) out.push(`${who} — employer address`)
       if (annualIncome(a) === 0) out.push(`${who} — no income recorded against a current job`)
     }
 

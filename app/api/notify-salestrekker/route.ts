@@ -2,7 +2,7 @@ import { everyRow } from '@/lib/the-whole-book'
 import { linkApplicants } from '@/lib/every-applicant-has-a-record'
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServer } from '@/lib/supabase-server'
-import { notifyEllieCreateCard, notifyCrisMoveCard } from '@/lib/salestrekker-notify'
+import { notifyEllieCreateCard, notifyCrisMoveCard, notifyReadyForReview } from '@/lib/salestrekker-notify'
 import { emailLines, emailSubject, shortDate } from '@/lib/push-answers'
 import { allSections, countCards } from '@/lib/handover-view'
 import { generateSummaryPdfBuffer } from '@/app/api/generate-summary-pdf/route'
@@ -13,6 +13,8 @@ import { checkedWrite } from '@/lib/checked-write'
 import { documentChaseFor } from '@/lib/documents-block'
 import { OFFICE } from '@/lib/same-date-everywhere'
 import { changedSinceCompliance, whatToSay } from '@/lib/the-deal-changed-after-compliance'
+import { stillToConfirm } from '@/lib/fact-find'
+import { lenderOnTheDeal } from '@/lib/client-agreement'
 
 type Trigger = 'bc_action' | 'bc_sent' | 'lo_sent' | 'lo_to_compliance' | 'push_to_salestrekker'
   | 'close_followup'
@@ -21,6 +23,11 @@ type Trigger = 'bc_action' | 'bc_sent' | 'lo_sent' | 'lo_to_compliance' | 'push_
   // whoever is holding the pack is told that what they are holding is out of
   // date. See lib/the-deal-changed-after-compliance.ts.
   | 'changed_after_compliance'
+  // READY FOR REVIEW. 1 Dec 2026. The step BEFORE the compliance pack: the
+  // overseas team open the deal, close the gaps on the Fact Find, and push it
+  // through themselves. Nothing is generated and compliance is not marked
+  // complete - this is one email with a list of what is blank on it.
+  | 'ready_for_review'
 
 export async function POST(req: NextRequest) {
   try {
@@ -352,6 +359,35 @@ export async function POST(req: NextRequest) {
     // Cath's workaround was three people and a phone call - she told Mel, Mel
     // checked the documents, Mel told Ellesse. It worked because Cath was
     // watching. This is the same message, sent by the portal.
+    if (trigger === 'ready_for_review') {
+      // THE SAME PERSON THE PACK GOES TO, so there is one name to change in
+      // Settings rather than two that can drift apart. ellieEmail is resolved
+      // above from new_deal_notification_user_id.
+      if (!ellieEmail) {
+        return NextResponse.json({
+          ok: false,
+          error: 'Nobody is set to receive these in Settings, so there is nobody to send it to.',
+        }, { status: 409 })
+      }
+
+      // WHAT IS BLANK, worked out here rather than described. The same function
+      // the summary PDF and the handover use, so the email cannot disagree with
+      // the documents it is asking somebody to go and fix.
+      const gaps = stillToConfirm(deal)
+
+      const sent = await notifyReadyForReview({
+        dealId, dealName, clientName, brokerName,
+        lenderName: lenderOnTheDeal((deal as any)?.lo_data || {}),
+        gaps,
+        recipientEmail: ellieEmail,
+        recipientName: ellieName,
+      })
+      if (!sent.ok) {
+        return NextResponse.json({ ok: false, error: sent.error || 'The email did not send.' }, { status: 502 })
+      }
+      return NextResponse.json({ ok: true, to: ellieEmail, toName: ellieName, gaps: gaps.length })
+    }
+
     if (trigger === 'changed_after_compliance') {
       const changed = changedSinceCompliance(deal)
       if (!changed.changed) {

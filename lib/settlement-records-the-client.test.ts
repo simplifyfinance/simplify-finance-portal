@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
+import { readFileSync } from 'fs'
 
 // THE CAPTURE HAPPENS AT SETTLEMENT, OR IT IS WORTH VERY LITTLE.
 //
@@ -127,5 +128,56 @@ describe('the rule it all rests on', () => {
 
   it('a value is never halved to make a share', () => {
     expect(rule).toMatch(/share: number \| null/)
+  })
+})
+
+
+// ONE QUESTION FOR THE DEAL, NOT ONE PER PERSON - 1 Dec 2026.
+//
+// Fabio: "there's no scenario where I'm going to update applicant 1, but I
+// don't update applicant 2." One loan, one fact find, one settlement.
+//
+// It is also the answer to "sometimes we cannot click the replace button":
+// every applicant started on Replace, so pressing Replace changed nothing
+// anybody could see, and a chosen answer looked like an unpressed button.
+describe('the client records are one question', () => {
+  const BOX = readFileSync('components/PositionAtSettlement.tsx', 'utf8')
+
+  it('one answer for the whole deal', () => {
+    expect(BOX).toContain('const [replace, setReplace] = useState(true)')
+    expect(BOX, 'a per-applicant answer is the thing being removed')
+      .not.toMatch(/setChoice/)
+  })
+
+  it('and the save reads that one answer', () => {
+    expect(BOX).toContain('if (!replace) continue')
+  })
+
+  it('no applicant carries buttons of their own any more', () => {
+    // The words survive in the note explaining why they went, which is the
+    // point of the note - so this looks for the buttons, not the words.
+    expect(BOX).not.toMatch(/>\s*Replace\s*</)
+    expect(BOX).not.toMatch(/>\s*Leave it\s*</)
+  })
+
+  it('it is a switch, and the chosen side is ticked', () => {
+    expect(BOX).toContain('Yes, update ')
+    expect(BOX).toContain('No, leave ')
+    expect(BOX, 'a tick is what tells a chosen side from an unpressed button')
+      .toContain('m5 13 4 4L19 7')
+  })
+
+  it('and pressing it changes a sentence, so it is never dead', () => {
+    expect(BOX).toContain('will be rewritten with the figures below, dated today')
+    expect(BOX).toContain('Nothing below is written')
+  })
+
+  it('the names and their figures are still shown before answering', () => {
+    expect(BOX).toContain('What would be written')
+    expect(BOX).toContain('positionFor(factFind, a)')
+  })
+
+  it('AND IT SAYS THE DEAL IS NOT WHAT IS BEING CHANGED', () => {
+    expect(BOX).toContain('The deal is settled and saved')
   })
 })

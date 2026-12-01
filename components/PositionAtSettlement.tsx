@@ -35,8 +35,21 @@ export default function PositionAtSettlement({ deal, onDone }: {
   // the book were linked by docs/client-link-backfill.sql.
   const linked = all.filter(a => a.clientId)
 
-  const [choice, setChoice] = useState<Record<string, boolean>>(
-    Object.fromEntries(linked.map(a => [a.id, true])))
+  // ONE QUESTION FOR THE DEAL, NOT ONE PER PERSON - 1 Dec 2026.
+  //
+  // This was a Replace / Leave it pair against each applicant. Fabio: "there's
+  // no scenario where I'm going to update applicant 1, but I don't update
+  // applicant 2." He is right - one loan, one fact find, one settlement.
+  //
+  // IT ALSO EXPLAINS A BUG REPORT. "Sometimes we cannot click the replace
+  // button": every applicant started on Replace, so pressing Replace did
+  // nothing visible, and a chosen answer looked exactly like an unpressed
+  // button. Four buttons for one decision.
+  //
+  // AND THE DEAL CARD IS NOT WHAT THIS ASKS ABOUT. The deal is settled and
+  // saved before this box opens. This is only about the client cards - the
+  // people's own record of what they own today.
+  const [replace, setReplace] = useState(true)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   // The position saved but its history row did not. Said out loud, and NOT
@@ -121,7 +134,7 @@ export default function PositionAtSettlement({ deal, onDone }: {
         if (stamped) { setBusy(false); setErr(stamped); return }
       }
 
-      if (!choice[applicant.id]) continue
+      if (!replace) continue
       const next = positionFor(factFind, applicant)
 
       // WHAT THEY HOLD NOW, read before writing over it.
@@ -185,10 +198,12 @@ export default function PositionAtSettlement({ deal, onDone }: {
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
       <div className="bg-card rounded-2xl p-6 w-[540px] max-h-[88vh] overflow-y-auto shadow-xl">
-        <div className="text-[15.5px] font-semibold mb-1">Update the client record?</div>
+        <div className="text-[15.5px] font-semibold mb-1">
+          Update the client record{linked.length === 1 ? '' : 's'}?
+        </div>
         <p className="text-[12.5px] text-gray-500 leading-relaxed mb-4">
-          This deal has settled. Replacing a client&rsquo;s position writes what this Fact Find
-          holds &mdash; including the loan that just settled &mdash; over what is on their record today.
+          The deal is settled and saved &mdash; this does not change it. This is about
+          {linked.length === 1 ? ' the client record' : ' the client records'}.
         </p>
 
         {everyChange.length > 0 && (
@@ -214,23 +229,59 @@ export default function PositionAtSettlement({ deal, onDone }: {
           </div>
         )}
 
+        {/* THE ONE QUESTION. A switch with two sides, not two buttons - a side
+            that is already chosen must not look like a button waiting to be
+            pressed, which is exactly how this was being read. */}
+        <div className="border border-info-edge bg-info-bg rounded-xl px-3.5 py-3 mb-3">
+          <p className="text-[13px] font-bold text-ink m-0 mb-2.5">
+            Should {linked.length === 1 ? 'their client record' : 'their client records'} show
+            what this deal says they own?
+          </p>
+          <div className="inline-flex bg-page border border-gray-200 rounded-[10px] p-[3px] gap-[3px]">
+            <button onClick={() => setReplace(true)}
+              className={`text-[12.5px] rounded-lg px-3.5 py-1.5 flex items-center gap-1.5 ${
+                replace ? 'bg-card text-ink font-bold shadow-sm' : 'text-muted'}`}>
+              {replace && (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3.2}
+                     strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3">
+                  <path d="m5 13 4 4L19 7" />
+                </svg>
+              )}
+              Yes, update {linked.length === 1 ? 'it' : 'them'}
+            </button>
+            <button onClick={() => setReplace(false)}
+              className={`text-[12.5px] rounded-lg px-3.5 py-1.5 flex items-center gap-1.5 ${
+                !replace ? 'bg-card text-ink font-bold shadow-sm' : 'text-muted'}`}>
+              {!replace && (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3.2}
+                     strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3">
+                  <path d="m5 13 4 4L19 7" />
+                </svg>
+              )}
+              No, leave {linked.length === 1 ? 'it' : 'them'}
+            </button>
+          </div>
+          {/* SAID IN WORDS, AND IT CHANGES. Pressing the side you are already on
+              must still do something you can see, or the switch reads as dead. */}
+          <p className="text-[12px] text-muted m-0 mt-2.5 leading-[1.5]">
+            {replace
+              ? `${linked.length === 1 ? 'Their record' : 'Both records'} will be rewritten with the figures below, dated today.`
+              : `${linked.length === 1 ? 'Their record stays' : 'Both records stay'} exactly as ${linked.length === 1 ? 'it is' : 'they are'}. Nothing below is written.`}
+          </p>
+        </div>
+
+        <p className="text-[10px] font-bold tracking-[.07em] uppercase text-faint m-0 mb-1.5">
+          What would be written
+        </p>
+
         {linked.map(a => {
           const next = positionFor(factFind, a)
-          const yes = !!choice[a.id]
           return (
-            <div key={a.id} className="border border-gray-100 rounded-xl px-3.5 py-3 mb-2.5 bg-card">
+            <div key={a.id}
+              className={`border border-gray-100 rounded-xl px-3.5 py-3 mb-2.5 bg-card transition-opacity ${
+                replace ? '' : 'opacity-45'}`}>
               <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="text-[13.5px] font-semibold">{applicantName(a)}</span>
-                <span className="ml-auto flex gap-1.5">
-                  <button onClick={() => setChoice(p => ({ ...p, [a.id]: true }))}
-                    className={`text-[12px] rounded-md px-3 py-1 border ${yes ? 'bg-brand border-brand text-on-brand font-semibold' : 'border-gray-200 text-gray-500'}`}>
-                    Replace
-                  </button>
-                  <button onClick={() => setChoice(p => ({ ...p, [a.id]: false }))}
-                    className={`text-[12px] rounded-md px-3 py-1 border ${!yes ? 'bg-faint border-faint text-page font-semibold' : 'border-gray-200 text-gray-500'}`}>
-                    Leave it
-                  </button>
-                </span>
               </div>
               {/* WHAT WOULD CHANGE, BEFORE THEY ANSWER. A yes/no with nothing
                   behind it is a guess. These counts are read off this deal, so
