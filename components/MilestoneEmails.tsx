@@ -66,9 +66,7 @@ type Preview = {
   /** The brand this deal's broker is ticked for - see brandForDeal in the API route. */
   dealBrand?: string
   /** Everyone who can be introduced, settlements first. */
-  staff?: { id: string; name: string; settlements?: boolean }[]
   /** Who is ticked right now. */
-  contactIds?: string[]
   // Empty unless the chosen broker has no login linked, and so no email or
   // mobile for the signature. Said on screen rather than discovered in a sent
   // email.
@@ -330,7 +328,13 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
     [chasing])
   const sentWithKeys = useMemo(
     () => SENT_WITH.filter(x => sentWith[x.key]).map(x => x.key), [sentWith])
-  const [file, setFile] = useState<File | null>(null)
+  // MORE THAN THE LETTER. 1 Dec 2026, from settlements: "documents the
+  // customer needs to sign, or discharge forms re-sent if they haven't been
+  // signed." The API has taken a list since it was written - form.getAll('file')
+  // with one 3.5MB cap across the lot - and only this picker was holding it to
+  // one. The lender's letter, where one is required, is simply the first of
+  // them, so there is no second control and nothing new to explain.
+  const [files, setFiles] = useState<File[]>([])
   const [busy, setBusy] = useState(false)
   // Set once the client's copy has gone, so the footer can offer the
   // filing step. 27 Oct 2026.
@@ -371,16 +375,6 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
   // lib/milestone-emails.ts.
   const picksBrand = Boolean(preview?.picksBrand)
 
-  // WHO IS INTRODUCED, AND WHETHER ANYBODY HAS SAID.
-  //
-  // null is "nobody has touched this", which is NOT the same as "nobody is
-  // picked". Untouched means the Settings default applies; an empty list means
-  // somebody unticked everyone on purpose and the email should name the team.
-  // If these were the same value, unticking everybody would quietly put the
-  // default back. See contactsFrom in the API route.
-  const [contacts, setContacts] = useState<string[] | null>(null)
-  const ticked = contacts ?? (preview?.contactIds || [])
-  const introducesPeople = templateId === 'formal_approval'
   const brokerKey = picksSender ? sender.brokerKey : ''
   const brandId = (picksSender || picksBrand) ? sender.brandId : ''
   const calendly = picksSender ? sender.calendlyUrl : ''
@@ -400,7 +394,6 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
       overrides: JSON.stringify(overrides), extra, expiry, insuranceAmount,
       valuation, businessDays, fixedTerm, valuationAmount,
       sentWith: JSON.stringify(sentWithKeys),
-      ...(contacts === null ? {} : { contacts: JSON.stringify(contacts) }),
       documents: JSON.stringify(docKeys),
       // Ignored by the route for a template that does not pick its sender.
       brokerKey, brandId, calendly,
@@ -432,7 +425,7 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
       setStale(true)
     }
   }, [deal.id, templateId, overrides, extra, expiry, insuranceAmount, brokerKey, brandId, calendly,
-      valuation, sentWithKeys, businessDays, fixedTerm, docKeys, contacts,
+      valuation, sentWithKeys, businessDays, fixedTerm, docKeys,
       valuationAmount])
 
   // Redrawn as you tick. Typing is debounced so the free text box does not
@@ -448,7 +441,7 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
   const answers = JSON.stringify([
     deal.id, templateId, overrides, extra, expiry, insuranceAmount,
     brokerKey, brandId, calendly, valuation, sentWithKeys, businessDays,
-    fixedTerm, docKeys, contacts, valuationAmount,
+    fixedTerm, docKeys, valuationAmount,
   ])
   useEffect(() => {
     const t = setTimeout(() => { latest.current() }, 250)
@@ -475,7 +468,7 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
 
   async function send() {
     // Only the three that say "please find attached" - see the template record.
-    if (wantsLetter && !file) { setErr('Attach the lender’s letter first.'); return }
+    if (wantsLetter && !files.length) { setErr('Attach the lender’s letter first.'); return }
     setBusy(true); setErr(''); setDone('')
     try {
       const body = new FormData()
@@ -491,11 +484,12 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
       body.set('businessDays', businessDays)
       body.set('fixedTerm', fixedTerm)
       body.set('documents', JSON.stringify(docKeys))
-      if (contacts !== null) body.set('contacts', JSON.stringify(contacts))
       body.set('brokerKey', brokerKey)
       body.set('brandId', brandId)
       body.set('calendly', calendly)
-      if (file) body.append('file', file)
+      // Appended one at a time, under the same name. The API reads them with
+      // getAll, so the order here is the order they arrive attached.
+      for (const f of files) body.append('file', f)
       const res = await fetch('/api/send-milestone-email', { method: 'POST', body })
       const json = await res.json()
       if (!res.ok) { setErr(json?.error || 'The send was refused.'); return }
@@ -504,7 +498,7 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
       onSent({
         emails_sent: [...(Array.isArray(deal.emails_sent) ? deal.emails_sent : []), {
           template: templateId, at: new Date().toISOString(), by: 'you',
-          to: preview?.to || [], cc: json.cc || [], attached: Boolean(file),
+          to: preview?.to || [], cc: json.cc || [], attached: files.length > 0,
         }],
       })
       setSent(true)
@@ -592,46 +586,6 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
               </div>
             )}
 
-            {/* WHO THE CLIENT IS INTRODUCED TO.
-                *
-                * Only on the formal approval, which is the one email that says
-                * who has them from here. Settlements are ticked and at the top
-                * because they are the usual answer; everybody else is listed
-                * under them for the day somebody is away or helping out.
-                *
-                * Fabio, 17 Nov 2026: "we cna select other staff IF and only IF
-                * we need to." */}
-            {introducesPeople && !!preview?.staff?.length && (
-              <div className="mt-5">
-                <Shout>Who has them from here</Shout>
-                <div className="mt-2 rounded-lg border border-[#E6E1D8] bg-card p-1.5">
-                  {preview.staff.map(p => {
-                    const on = ticked.includes(p.id)
-                    return (
-                      <button key={p.id} type="button"
-                        onClick={() => setContacts(
-                          on ? ticked.filter(id => id !== p.id) : [...ticked, p.id])}
-                        className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] ${
-                          on ? 'bg-info-bg font-semibold text-brand-ink' : 'text-body'}`}>
-                        <span className={on ? 'text-brand-ink' : 'text-faint'}>{on ? '\u2713' : '\u00b7'}</span>
-                        <span>{p.name}</span>
-                        {p.settlements && (
-                          <span className="ml-auto text-[10px] uppercase tracking-[.06em] text-faint">
-                            settlements
-                          </span>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-                <p className="mt-1.5 text-[11px] text-faint leading-snug">
-                  {ticked.length === 0
-                    ? 'Nobody picked \u2014 the email will say our settlements team.'
-                    : 'Named in the email. Untick everyone to say our settlements team instead.'}
-                </p>
-              </div>
-            )}
-
             {/* BRAND ONLY. The settlement emails are signed by whoever is
                 sending them and go out under the client's brand. */}
             {!picksSender && picksBrand && (
@@ -650,15 +604,40 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
                 * lib/milestone-emails.ts. */}
             {wantsLetter ? (
               <>
-                <Shout className="mt-5">The bank&rsquo;s letter</Shout>
-                <input ref={fileRef} type="file" accept="application/pdf" className="hidden"
-                  onChange={e => setFile(e.target.files?.[0] || null)} />
+                <Shout className="mt-5">Attachments</Shout>
+                <input ref={fileRef} type="file" accept="application/pdf" multiple className="hidden"
+                  onChange={e => {
+                    // ADDED, NOT REPLACED. Picking a second time in the same
+                    // dialog is how somebody adds the discharge form to the
+                    // letter they already chose; replacing would silently drop
+                    // the first and they would find out at the client's end.
+                    const picked = Array.from(e.target.files || [])
+                    setFiles(was => [...was, ...picked.filter(
+                      f => !was.some(w => w.name === f.name && w.size === f.size))])
+                    // Cleared so choosing the SAME file again still fires.
+                    e.target.value = ''
+                  }} />
+                {files.map((f, i) => (
+                  <div key={`${f.name}-${f.size}-${i}`}
+                    className="mt-1.5 flex items-center gap-2 border border-done-edge bg-done-bg text-done rounded-lg px-3 py-2.5 text-[12px]">
+                    <span className="truncate">{f.name} — {Math.round(f.size / 1024)} KB</span>
+                    <button onClick={() => setFiles(was => was.filter((_, n) => n !== i))}
+                      aria-label={`Remove ${f.name}`}
+                      className="ml-auto text-[11px] text-muted hover:text-ink">Remove</button>
+                  </div>
+                ))}
                 <button onClick={() => fileRef.current?.click()}
-                  className={file
-                    ? 'w-full text-left border border-done-edge bg-done-bg text-done rounded-lg px-3 py-2.5 text-[12px]'
-                    : 'w-full border border-dashed border-[#D8DDE2] text-faint rounded-lg px-3 py-3 text-[12px]'}>
-                  {file ? `${file.name} — ${Math.round(file.size / 1024)} KB` : 'Attach the approval letter (required)'}
+                  className={files.length
+                    ? 'mt-1.5 w-full border border-[#E3E6E8] text-muted rounded-lg px-3 py-2 text-[12px]'
+                    : 'mt-1.5 w-full border border-dashed border-[#D8DDE2] text-faint rounded-lg px-3 py-3 text-[12px]'}>
+                  {files.length
+                    ? 'Attach another'
+                    : 'Attach the approval letter (required)'}
                 </button>
+                <p className="mt-1.5 text-[11px] text-faint leading-snug">
+                  The lender&rsquo;s letter first, then anything else going with it &mdash;
+                  forms to sign, a discharge form being re-sent. 3.5MB across the lot.
+                </p>
               </>
             ) : null}
 
@@ -933,7 +912,7 @@ export function SendScreen({ deal, templateId, onClose, onSent }: {
         )}
 
         <div className="border-t border-[#EEF0F2] bg-[#FAFAF8] px-5 py-3 flex gap-2 items-center flex-wrap rounded-b-xl">
-          <button onClick={send} disabled={busy || sent || stale || (wantsLetter && !file) || !preview?.to?.length}
+          <button onClick={send} disabled={busy || sent || stale || (wantsLetter && !files.length) || !preview?.to?.length}
             className="bg-ink text-page rounded-lg px-4 py-2 text-[12.5px] font-semibold disabled:opacity-40">
             {busy ? 'Sending…' : sent ? '\u2713 Sent' : 'Send'}
           </button>

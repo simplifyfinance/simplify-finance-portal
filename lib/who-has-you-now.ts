@@ -20,11 +20,21 @@
 //    julian". A broker sending a formal approval knows who is picking the file
 //    up; the record does not.
 //
-// 4. This one. The sender picks, from the whole team. The settlements people
-//    arrive pre-selected because they are the usual answer - "Julian and Belle
-//    is generally what we like to introduce" - and are unticked on the day
-//    somebody is away. The default lives in Settings, Team, which is already
-//    maintained, rather than two names written into an email builder.
+// 4. The sender picked, from the whole team, with the settlements people
+//    pre-ticked. Lasted a fortnight.
+//
+// 5. THIS ONE: NOBODY IS NAMED. 1 Dec 2026, Fabio on the picker: "why is this
+//    even there??? we dont talk about specific people if its not the broker".
+//
+//    He is right, and attempt 4 could not answer it. Nobody ever edited the
+//    picker, so it was not a choice - it was two names hardcoded into every
+//    formal approval behind a control that implied otherwise. Replies already
+//    go to the broker, so a name bought the client nothing but a second person
+//    to chase. And a name outlives the job: somebody leaves, and the email in
+//    that client's inbox still introduces them two years later.
+//
+//    So the email says the team and names the broker, which is the one person
+//    whose relationship this is. True on the day it is sent and true forever.
 //
 // WHY THIS MATTERS MORE THAN IT LOOKS. The sentence said "I'll be looking after
 // your settlement from here". True when settlements send it. False when Kylie
@@ -32,73 +42,12 @@
 // for three weeks, which nobody here would see.
 const txt = (v: any) => String(v ?? '').trim()
 
-export type Person = {
-  /** user_profiles.id, so a pick can be written onto the deal. */
-  id: string
-  name: string
-  email?: string
-  /** sees_settlements - ticked in Settings, Team. Decides the default. */
-  settlements?: boolean
-}
-
 /** Just the first name - how a client thinks of their broker. */
 export function firstNameOf(full: any): string {
   return txt(full).split(/\s+/)[0] || ''
 }
 
-/**
- * WHO ARRIVES PRE-SELECTED.
- *
- * Everyone with the settlements box ticked. Nobody is hardcoded: if the team
- * changes, Settings changes, and this follows without a ship.
- */
-export function suggestedContacts(team: Person[]): Person[] {
-  return (team || []).filter(p => p.settlements && txt(p.name))
-}
-
-/**
- * THE TEAM, SETTLEMENTS FIRST.
- *
- * The usual answer at the top, everyone else under it - a broker introducing
- * somebody unusual still has to be able to find them.
- */
-export function pickOrder(team: Person[]): Person[] {
-  const named = (team || []).filter(p => txt(p.name))
-  const byName = (a: Person, b: Person) => a.name.localeCompare(b.name)
-  return [...named.filter(p => p.settlements).sort(byName),
-          ...named.filter(p => !p.settlements).sort(byName)]
-}
-
-/** "Belle Tran and Julian Kok" / "Belle Tran, Julian Kok and Marco Ferreira" */
-export function namesInWords(names: string[]): string {
-  const list = (names || []).map(txt).filter(Boolean)
-  if (list.length === 0) return ''
-  if (list.length === 1) return list[0]
-  return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`
-}
-
-/**
- * IS THE ONLY PERSON BEING INTRODUCED THE ONE SIGNING IT?
- *
- * Matched on email, because two people can share a first name and nobody's
- * display name is reliably spelled the same in two tables.
- *
- * ONE PERSON, NOT "AMONG THEM". Belle sending an email that introduces Belle
- * and Julian cannot say "I'll be looking after your settlement" - half of that
- * is Julian's work. It says both names instead.
- */
-export function isSendingThemselves(contacts: Person[], senderEmail: any): boolean {
-  const list = (contacts || []).filter(p => txt(p.name))
-  const me = txt(senderEmail).toLowerCase()
-  if (list.length !== 1 || !me) return false
-  return txt(list[0].email).toLowerCase() === me
-}
-
 export type Handover = {
-  /** The people being introduced, in the order they were picked. */
-  contacts: Person[]
-  /** The address the email is going out from. */
-  senderEmail?: any
   /** The broker on the deal, for the closing clause. */
   brokerName?: any
 }
@@ -106,26 +55,14 @@ export type Handover = {
 /**
  * THE HANDOVER, IN ONE SENTENCE.
  *
- * Never empty: with nobody picked it still says something true about the team,
- * which is what a broker who does not know yet should be sending.
+ * ONE SENTENCE, NO NAMES, NO BRANCHES. The team is introduced by what it does
+ * and the broker by name, because he is the only person on it whose name a
+ * client already knows and the only one who outlasts a roster.
  */
 export function handoverLine(h: Handover): string {
-  const people = (h.contacts || []).filter(p => txt(p.name))
-  const who = namesInWords(people.map(p => p.name))
-  const broker = firstNameOf(h.brokerName)
-  const tail = broker ? ` ${broker} is still across the file if you need them.` : ''
-
-  if (!who) {
-    return 'Our settlements team will look after it from here and will be in touch shortly with your '
-      + 'loan documents.' + tail
-  }
-  if (isSendingThemselves(people, h.senderEmail)) {
-    return 'I’ll be looking after your settlement from here, so I’m your first point of '
-      + 'contact until the money moves.' + tail
-  }
-  return `${who} will be looking after your settlement from here, and will be in touch shortly. `
-    + `${people.length > 1 ? 'They are' : 'They are'} your first point of contact until the money `
-    + `moves.` + tail
+  const broker = firstNameOf(h?.brokerName)
+  return 'Our settlements team will look after it from here and will be in touch shortly with your '
+    + 'loan documents.' + (broker ? ` ${broker} is still across the file if you need them.` : '')
 }
 
 /**

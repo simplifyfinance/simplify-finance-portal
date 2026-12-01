@@ -24,7 +24,7 @@ import {
 import {
   settlementRows, settlementNumbersGaps, numbersWorthSending, surplusGoesTo,
 } from './the-settlement-numbers'
-import { handoverLine, type Person } from './who-has-you-now'
+import { handoverLine } from './who-has-you-now'
 import { brokerLabel } from './broker-key'
 import { securitiesOf } from './box-security'
 import { isPurchase, isRefinance, settlementDate } from './settlement'
@@ -59,11 +59,6 @@ export type Sender = {
 }
 
 export type AssembleInput = {
-  /**
-   * WHO IS BEING INTRODUCED in the formal approval email. Empty is a real
-   * answer: the email then names the settlements team rather than a person.
-   */
-  contacts?: Person[]
   // --- the offer accepted email's own four choices -------------------------
   //
   // 21 Oct 2026. Everything else on this type comes off the deal. These are
@@ -89,6 +84,25 @@ export type AssembleInput = {
   rules: Record<string, LenderRule>
   brand?: Brand
   sender: Sender
+  /**
+   * WHO PRESSED SEND, which is not always who signs it.
+   *
+   * 1 Dec 2026. Katie issued a formal approval and got no copy of it. Two
+   * rules, written seven weeks apart, were sharing one field.
+   *
+   * 2 Oct: whoever sends gets copied, every template, no way off - because
+   * these go out through Resend and appear in nobody's Sent items.
+   * 19 Nov: a staff member never signs as a broker, so the team signs instead.
+   *
+   * The second overwrote `sender` with the team's address on its way past, and
+   * the copy line - reading the same field - copied the team. Correct
+   * signature, and the sender silently stopped being copied. Only brokers
+   * sending their own deals still got one.
+   *
+   * So the signature and the copy are two separate questions now. Empty falls
+   * back to `sender`, which is what every test and the old callers mean.
+   */
+  pressedSend?: string
   // The chosen broker's booking link, for the templates that offer one. Blank
   // means no button rather than a dead one - see lib/final-checkin-email.ts.
   calendlyUrl?: string
@@ -308,7 +322,10 @@ export function assembleMilestoneEmail(input: AssembleInput): Assembled | null {
   // NOT A PER-TEMPLATE FLAG. copySettlements is one, and it is exactly the kind
   // of thing that gets forgotten on the next template somebody adds. The sender
   // is copied on all of them, with no way to turn it off.
-  if (input.sender.email.trim()) cc.push(input.sender.email.trim())
+  // NOT input.sender - that is whoever SIGNS it, and from 19 Nov that is the
+  // team wherever a broker is not the one sending. See pressedSend above.
+  const whoPressedSend = txt(input.pressedSend) || txt(input.sender.email)
+  if (whoPressedSend) cc.push(whoPressedSend)
 
   // And formal approval still copies settlements, as it always has.
   if (template.copySettlements) cc.push(SETTLEMENTS_EMAIL)
@@ -468,10 +485,6 @@ export function assembleMilestoneEmail(input: AssembleInput): Assembled | null {
     const brokerName = brokerLabel(deal?.assigned_broker)
     built = buildFormalApprovalEmail({
       handover: handoverLine({
-        // WHO THE SENDER PICKED, or the settlements people by default. The
-        // route works that out - see lib/who-has-you-now.ts.
-        contacts: input.contacts || [],
-        senderEmail: input.sender.email,
         brokerName: brokerName === '\u2014' ? '' : brokerName,
       }),
       netbankingSteps: netbankingSteps(rules, deal?.lender_reference),
