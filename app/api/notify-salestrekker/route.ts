@@ -12,8 +12,15 @@ import { allocate, todaySoFar, type Person } from '@/lib/compliance-allocation'
 import { checkedWrite } from '@/lib/checked-write'
 import { documentChaseFor } from '@/lib/documents-block'
 import { OFFICE } from '@/lib/same-date-everywhere'
+import { changedSinceCompliance, whatToSay } from '@/lib/the-deal-changed-after-compliance'
 
-type Trigger = 'bc_action' | 'bc_sent' | 'lo_sent' | 'lo_to_compliance' | 'push_to_salestrekker' | 'close_followup'
+type Trigger = 'bc_action' | 'bc_sent' | 'lo_sent' | 'lo_to_compliance' | 'push_to_salestrekker'
+  | 'close_followup'
+  // THE DEAL CHANGED AFTER IT WENT TO COMPLIANCE. Kimberly Hennessy & Rhys
+  // Campbell 2026, 1 Dec 2026. Nothing creates a card, nothing is allocated -
+  // whoever is holding the pack is told that what they are holding is out of
+  // date. See lib/the-deal-changed-after-compliance.ts.
+  | 'changed_after_compliance'
 
 export async function POST(req: NextRequest) {
   try {
@@ -32,7 +39,7 @@ export async function POST(req: NextRequest) {
       // push_answers is what the broker was asked on the way out, and
       // transaction_type / property_use decide which of those answers apply -
       // a column missing from a select is a value that is silently undefined.
-      .select('deal_name, assigned_broker, assigned_credit_officer, lead_source, deal_type, salestrekker_created_at, bc_completed_at, fact_find_data, internal_notes, push_answers, transaction_type, property_use, clients(first_name, last_name)')
+      .select('deal_name, assigned_broker, assigned_credit_officer, lead_source, deal_type, salestrekker_created_at, bc_completed_at, fact_find_data, internal_notes, push_answers, transaction_type, property_use, compliance_completed_at, last_touched_at, compliance_pack_user_id, compliance_pack_user_name, clients(first_name, last_name)')
       .eq('id', dealId)
       .single()
 
@@ -335,6 +342,48 @@ export async function POST(req: NextRequest) {
     }
 
     // Trigger 4: client/broker confirms proceed LO -> Compliance
+    // --- the deal changed after it went to compliance ---------------------
+    //
+    // NOT A SECOND PUSH. Pressing push again asks SalesTrekker to CREATE the
+    // card, which is how a deal ends up on two cards with two people working
+    // it. This creates nothing and allocates nobody: it tells whoever already
+    // holds the pack that it is out of date.
+    //
+    // Cath's workaround was three people and a phone call - she told Mel, Mel
+    // checked the documents, Mel told Ellesse. It worked because Cath was
+    // watching. This is the same message, sent by the portal.
+    if (trigger === 'changed_after_compliance') {
+      const changed = changedSinceCompliance(deal)
+      if (!changed.changed) {
+        return NextResponse.json({ ok: false, error: `Nothing to tell them - ${changed.why}.` }, { status: 409 })
+      }
+
+      // WHOEVER IS HOLDING THE PACK, looked up now rather than trusted off the
+      // deal. The name on the deal is a label; the address has to be current.
+      let toEmail: string | null = null
+      let toName: string | null = changed.tellName || null
+      if (changed.tellId) {
+        const { data: u } = await supabase.from('user_profiles')
+          .select('email, full_name').eq('id', changed.tellId).maybeSingle()
+        toEmail = u?.email || null
+        toName = u?.full_name || toName
+      }
+      if (!toEmail) {
+        return NextResponse.json({
+          ok: false,
+          error: toName
+            ? `${toName} is on the pack but has no email address on their profile, so they cannot be told.`
+            : 'Nobody is holding the compliance pack on this deal, so there is nobody to tell. Allocate it first.',
+        }, { status: 409 })
+      }
+
+      const said = whatToSay(deal, dealName)
+      await notifyCrisMoveCard(dealName, brokerName, said.subject, false, undefined, toEmail, {
+        subject: said.subject, lines: said.lines, dealId, recipientName: toName,
+      })
+      return NextResponse.json({ ok: true, to: toEmail, toName })
+    }
+
     if (trigger === 'lo_to_compliance') {
       await notifyCrisMoveCard(dealName, brokerName, 'Move this deal card to Compliance (to be actioned)', false, undefined, crisEmail, { recipientName: crisName })
       return NextResponse.json({ ok: true })

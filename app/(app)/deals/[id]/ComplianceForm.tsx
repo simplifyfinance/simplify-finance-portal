@@ -1,6 +1,8 @@
 'use client'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import WhatNow from '@/components/WhatNow'
+import { changedSinceCompliance, tellThemItChanged as tellThemItChangedSentence }
+  from '@/lib/the-deal-changed-after-compliance'
 import { handStageOver } from '@/lib/hand-this-stage-over'
 import { SharedWithBox } from '@/components/WhoSharesThisDeal'
 import { dayMonthYear, dayMonth, longDate, dayMonthTime } from '@/lib/same-date-everywhere'
@@ -1558,6 +1560,36 @@ Use the security address exactly as recorded. On a pre-approval it will already 
     } catch (e) { console.error('[push log] not recorded', e) }
   }
 
+  // THE DEAL CHANGED AFTER IT WENT TO COMPLIANCE.
+  //
+  // Kimberly Hennessy & Rhys Campbell 2026, 1 Dec 2026. The deal was unlocked
+  // and edited after pre-approval because the clients wanted more, and then
+  // there was nothing to press - Done had already fired, so it was inert, and
+  // nothing could say "this is not the deal you were given".
+  //
+  // It is NOT a second Done. Pressing that again asks SalesTrekker to create
+  // the card, which is how a deal ends up on two cards with two people working
+  // it. This creates nothing and allocates nobody.
+  const [tellingThem, setTellingThem] = useState(false)
+  const [toldThem, setToldThem] = useState('')
+
+  async function tellThemItChanged() {
+    setTellingThem(true); setToldThem('')
+    try {
+      const res = await fetch('/api/notify-salestrekker', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dealId: deal.id, trigger: 'changed_after_compliance' }),
+      })
+      const said = await res.json().catch(() => ({} as any))
+      setToldThem(res.ok
+        ? `Told ${said?.toName || 'them'}. They will pull the handover again.`
+        : (said?.error || 'That did not send. Try again.'))
+    } catch (e: any) {
+      setToldThem(`That did not send (${e?.message || 'network error'}).`)
+    }
+    setTellingThem(false)
+  }
+
   async function markComplianceComplete() {
     const nowIso = new Date().toISOString()
     const attempt = startPush(me?.name || '', new Date(), me?.id || undefined)
@@ -1820,6 +1852,16 @@ Use the security address exactly as recorded. On a pre-approval it will already 
               since: complianceCompletedAt ? longDate(complianceCompletedAt) : undefined,
               title: 'Marks compliance finished and tells SalesTrekker',
             },
+            // ONLY WHEN IT APPLIES. A button that is always there is a button
+            // nobody reads; this one appears on a deal that has been edited
+            // since compliance was pushed, and on no other.
+            ...(changedSinceCompliance(deal).changed ? [{
+              label: tellingThem ? 'Telling them\u2026' : 'Tell them it changed',
+              tone: 'info' as const,
+              onClick: () => { if (!tellingThem) tellThemItChanged() },
+              primary: true,
+              title: tellThemItChangedSentence(deal),
+            }] : []),
             {
               label: 'Sent to compliance',
               tone: 'info' as const,
