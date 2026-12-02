@@ -6,6 +6,8 @@ import {
   STEPS, STEP_LABEL, stepOf, stepIndex, daysOnStep, movePatch, cannotMoveBecause, type Step,
 } from '@/lib/the-seven-steps'
 import { itemsFor, ticked, tickPatch, type Item } from '@/lib/the-step-checklists'
+import Outstandings, { OutstandingsCount } from '@/components/Outstandings'
+import { outstandingsOf } from '@/lib/outstandings'
 import { useSettlementSettings } from '@/lib/use-settlement-settings'
 
 // MARKING THINGS OFF WITHOUT OPENING THE DEAL.
@@ -39,9 +41,11 @@ import { useSettlementSettings } from '@/lib/use-settlement-settings'
 // inconsistent and no snapshot it can skip. So ticks happen here; anything that
 // needs a figure, and Settlement Booked with no date, still open the deal.
 
-export default function PeekSettlement({ deal, onSaved }: {
+export default function PeekSettlement({ deal, onSaved, me }: {
   deal: any
   onSaved?: (patch: Record<string, any>) => void
+  /** Whose name goes against an outstanding they add or clear. */
+  me?: { name?: string | null } | null
 }) {
   const supabase = createSupabaseBrowser()
   const settings = useSettlementSettings()
@@ -111,7 +115,12 @@ export default function PeekSettlement({ deal, onSaved }: {
   const over = chase !== null && chase !== undefined && days >= chase
   const allDone = items.every(i => ticked(d, step, i))
   const next = STEPS[stepIndex(step) + 1] as Step | undefined
-  const waiting = String(d?.outstandings || '').trim()
+  // TICKABLE FROM HERE - 2 Dec 2026. It was a read-only line of what had been
+  // typed, which meant the one thing settlements come to this step for was the
+  // one thing they had to open the deal to change. Fabio: "I would like the
+  // outstandings to be on the magnifying glass view so we don't need to
+  // actually go into the deal card for these items."
+  const showOutstandings = step === 'outstandings' || outstandingsOf(d).length > 0
 
   return (
     <div className="border-t border-line-soft bg-page px-[18px] pb-3 pt-3">
@@ -125,10 +134,13 @@ export default function PeekSettlement({ deal, onSaved }: {
         </span>
       </div>
 
-      {step === 'outstandings' && waiting && (
-        <div className="mb-2 rounded-[9px] border border-card-line bg-card px-2.5 py-[7px] text-[12px] text-body">
-          <span className="block text-[9.5px] font-bold uppercase tracking-[.07em] text-faint">Waiting on</span>
-          {waiting}
+      {showOutstandings && (
+        <div className="mb-2.5">
+          <span className="mb-1 flex items-baseline text-[9.5px] font-bold uppercase tracking-[.07em] text-faint">
+            Waiting on<OutstandingsCount deal={d} />
+          </span>
+          <Outstandings deal={d} me={me} busy={busy} compact
+            onWrite={patch => void write(patch, 'What we are waiting on')} />
         </div>
       )}
 

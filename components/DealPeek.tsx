@@ -7,6 +7,9 @@ import { buildPeek, peekAge, type PeekSection } from '@/lib/deal-peek'
 import { chipStyle } from '@/lib/deal-labels'
 import { useDealFile } from '@/components/DealFile'
 import { byUrgency, newestFirst, toneOf, whenLabel, dueLabel } from '@/lib/deal-notes'
+import { trailFor, addPatch } from '@/lib/the-settlement-trail'
+import { checkedWrite } from '@/lib/checked-write'
+import { useWhoIAm } from '@/lib/use-who-i-am'
 import { getWaitingOnLabel } from '@/lib/deal-status'
 
 // A look at a deal without opening it.
@@ -34,8 +37,10 @@ function Section({ s }: { s: PeekSection }) {
   )
 }
 
-export default function DealPeek({ deal, lenderName, brokerName, creditName, colours, onClose, onStep, onSaved }: {
+export default function DealPeek({ deal, lenderName, brokerName, creditName, colours, onClose, onStep, onSaved, me: given }: {
   deal: any
+  /** Whose name goes against an outstanding cleared or an update written here. */
+  me?: { name?: string | null } | null
   lenderName?: string
   brokerName?: string
   creditName?: string
@@ -51,6 +56,10 @@ export default function DealPeek({ deal, lenderName, brokerName, creditName, col
 }) {
   const router = useRouter()
   const { notes, alerts } = useDealFile(deal.id)
+  // Passed in where the screen already knows; asked for where it does not -
+  // the board has never needed to know who is signed in. See lib/use-who-i-am.ts.
+  const found = useWhoIAm()
+  const me = given || found
   const p = buildPeek(deal, { lenderName, brokerName, creditName, colours })
   const waiting = getWaitingOnLabel(deal, creditName)
 
@@ -165,18 +174,102 @@ export default function DealPeek({ deal, lenderName, brokerName, creditName, col
             on a deal that is on a settlement step, and everything on it is
             also on the settlement panel - it is an option, not a rule.
             See components/PeekSettlement.tsx. */}
-        <PeekSettlement deal={deal} onSaved={onSaved} />
+        <PeekSettlement deal={deal} onSaved={onSaved} me={me} />
+
+        {/* THE LATEST UPDATE, AND A BAR TO ADD THE NEXT ONE - 2 Dec 2026.
+            Fabio: "the magnifying glass I want to open the latest update only,
+            not all of them, and the bar where you can add an update."
+            ONE ENTRY, NOT THE TRAIL. The trail is on the deal; what the board
+            needs is the last thing that happened and somewhere to write the
+            next. The link opens the deal if the history is wanted. */}
+        <PeekLatestUpdate deal={deal} me={me} onSaved={onSaved} />
 
         <div className="flex gap-2 items-center px-[18px] py-3 border-t border-line bg-gray-50">
           <button onClick={() => router.push(`/deals/${deal.id}`)}
             className="text-[12.5px] rounded-lg px-3 py-1.5 bg-brand-ink text-page font-semibold">Open deal</button>
-          <button onClick={() => router.push(`/deals/${deal.id}?stage=Statements`)}
-            className="text-[12.5px] rounded-lg px-3 py-1.5 border border-line bg-card text-ink">Open Statements</button>
           <button onClick={onClose}
             className="text-[12.5px] rounded-lg px-3 py-1.5 border border-line bg-card text-ink">Close</button>
           {onStep && <span className="ml-auto text-[11.5px] text-faint">← → to step through the column</span>}
         </div>
       </div>
+    </div>
+  )
+}
+
+
+/**
+ * THE LAST THING THAT HAPPENED, AND SOMEWHERE TO WRITE THE NEXT.
+ *
+ * 2 Dec 2026. A settlement trail with six entries on it is a thing to read on
+ * the deal. On a quick look, which answers "where is this up to" in a glance,
+ * the sixth is the only one that matters - and the common thing after reading
+ * it is writing the next one.
+ *
+ * ADDED, NEVER REPLACED. addPatch() appends, exactly as the box on the deal
+ * does - this is the same trail seen through a smaller window.
+ */
+function PeekLatestUpdate({ deal, me, onSaved }: {
+  deal: any
+  me?: { name?: string | null } | null
+  onSaved?: (patch: Record<string, any>) => void
+}) {
+  const router = useRouter()
+  const [words, setWords] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const entries = trailFor(deal)
+  const latest = entries[0]
+
+  async function add() {
+    const w = words.trim()
+    if (!w || busy) return
+    setBusy(true); setErr('')
+    const patch = addPatch(deal, w, String(me?.name || ''))
+    if (!patch) { setBusy(false); return }
+    const problem = await checkedWrite(
+      createSupabaseBrowser().from('deals').update(patch).eq('id', deal.id),
+      'The update')
+    setBusy(false)
+    if (problem) { setErr(problem); return }
+    setWords('')
+    onSaved?.(patch)
+  }
+
+  return (
+    <div className="border-t border-line px-[18px] py-3">
+      <p className="text-[9.5px] font-bold tracking-[.09em] uppercase text-muted m-0 mb-2">
+        Latest update
+      </p>
+      {latest ? (
+        <div className="mb-2">
+          <p className="text-[12.5px] text-ink m-0 leading-[1.45]">{latest.text}</p>
+          <p className="text-[10.5px] text-faint m-0 mt-[2px]">
+            {[latest.by, latest.at ? whenLabel(latest.at) : ''].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+      ) : (
+        <p className="text-[12px] text-faint m-0 mb-2">Nothing recorded yet.</p>
+      )}
+      <div className="flex gap-2">
+        <input value={words} onChange={e => setWords(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void add() } }}
+          disabled={busy}
+          placeholder="What happened — this is added to the trail"
+          aria-label="Add an update"
+          className="flex-1 min-w-0 border border-line rounded-lg px-2.5 py-1.5 text-[12.3px] bg-card text-ink
+                     placeholder:text-faint focus:border-brand-ink focus:outline-none" />
+        <button type="button" onClick={() => void add()} disabled={busy || !words.trim()}
+          className="text-[12px] font-semibold rounded-lg px-3 py-1.5 bg-brand-ink text-page disabled:opacity-40">
+          Add
+        </button>
+      </div>
+      {err && <p className="text-[11.5px] text-chase m-0 mt-1.5">{err}</p>}
+      {entries.length > 1 && (
+        <button type="button" onClick={() => router.push(`/deals/${deal.id}`)}
+          className="text-[11px] font-semibold text-brand-ink mt-2">
+          See all {entries.length} updates &rarr;
+        </button>
+      )}
     </div>
   )
 }

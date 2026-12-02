@@ -20,6 +20,9 @@ import { useBusyWhile } from '@/components/useBusy'
 import Loading from '@/components/Loading'
 import MorningList from '@/components/MorningList'
 import SettlementDay from '@/components/SettlementDay'
+import SettlementsBoard from '@/components/SettlementsBoard'
+import Outstandings from '@/components/Outstandings'
+import { useWhoIAm } from '@/lib/use-who-i-am'
 
 const num = (v: any): number | null => {
   if (v === null || v === undefined || v === '') return null
@@ -126,6 +129,8 @@ export default function SettlementsPage() {
   const [open, setOpen] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, any>>({})
   const [busy, setBusy] = useState(false)
+  // Whose name goes against an outstanding cleared from this screen.
+  const whoIAm = useWhoIAm()
   const [msg, setMsg] = useState('')
 
   async function load() {
@@ -213,7 +218,6 @@ export default function SettlementsPage() {
       settlement_note: d.settlement_note || '',
       discharge_ready: d.discharge_ready,
       discharge_note: d.discharge_note || '',
-      outstandings: d.outstandings || '',
       next_action: d.next_action || '',
       next_action_due: d.next_action_due || '',
       funds_to_complete_checked: !!d.funds_to_complete_checked,
@@ -358,8 +362,13 @@ export default function SettlementsPage() {
               </F>
               <F label="Latest update"><input value={draft.settlement_note || ''}
                 onChange={e => setDraft({ ...draft, settlement_note: e.target.value })} className={inp} placeholder="e.g. settling 3pm" /></F>
-              <F label="Outstandings"><input value={draft.outstandings || ''}
-                onChange={e => setDraft({ ...draft, outstandings: e.target.value })} className={inp} placeholder="PEXA TOL, pending OFI" /></F>
+              {/* THINGS, NOT A SENTENCE - 2 Dec 2026. The same component the
+                  deal panel and the quick look draw, so all three agree about
+                  what cleared means. See lib/outstandings.ts. */}
+              <F label="Outstandings">
+                <Outstandings deal={d} me={whoIAm} busy={busy}
+                  onWrite={patch => void save(d, patch)} />
+              </F>
 
               {refi && (
                 <F label="Discharge form ready">
@@ -548,12 +557,19 @@ export default function SettlementsPage() {
               sub="click to see them" onClick={() => setView('attention')} />
           </div>
 
-          {Group({ title: 'Confirmed to settle', tone: 'info', rows: sorted(groups.confirmed),
-            sub: `${groups.confirmed.length} deals · ${compact(confirmedVol || null)} · formally approved` })}
-          {Group({ title: 'Submitted, not yet formal', tone: 'waiting', rows: sorted(groups.forecast),
-            sub: `${groups.forecast.length} deals · ${compact(forecastVol || null)} · refinances lodged and still possible this month` })}
-          {Group({ title: 'Settled this month', tone: 'done', rows: sorted(groups.settled),
-            sub: `${groups.settled.length} deals · ${compact(settledVol || null)} · reviews, compliance and commission` })}
+          {/* THE BOARD, INSTEAD OF THREE VERTICAL LISTS - 2 Dec 2026.
+              Julian and Belle: "the list of deals that have gone quiet is
+              formatted in a vertical list that is hard to keep track of... can
+              we please have within the Settlements tab a board similar to the
+              Deals tab." Every deal that was on those lists is a card here, in
+              the column that says why it is there.
+              IT READS THE WHOLE BOOK, not the month. A deal that went quiet in
+              October does not stop needing a chase because somebody clicked
+              into November - the same reason the morning list above ignores the
+              month. */}
+          <div className="mt-5">
+            <SettlementsBoard deals={deals} onSaved={() => load()} />
+          </div>
         </>
       )}
     </div>

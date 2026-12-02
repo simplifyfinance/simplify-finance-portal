@@ -1,10 +1,13 @@
 'use client'
 import { Bubble } from '@/components/TheBubble'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import Outstandings, { OutstandingsCount } from '@/components/Outstandings'
 import TheContracts from '@/components/TheContracts'
 import TheOtherDocuments from '@/components/TheOtherDocuments'
 import SettlementSteps from '@/components/SettlementSteps'
-import { stepOf } from '@/lib/the-seven-steps'
+// STEPS here is the settlement panel's own pair of stages, from
+// lib/settlement. The seven are a different list and are aliased.
+import { stepOf, STEPS as RUN_STEPS, STEP_LABEL } from '@/lib/the-seven-steps'
 import { useSettlementSettings } from '@/lib/use-settlement-settings'
 import { createSupabaseBrowser } from '@/lib/supabase-browser'
 import { todayYmd } from '@/lib/periods'
@@ -31,6 +34,34 @@ export default function DealSettlementPanel({ deal, onUpdated, me }: {
 
   useEffect(() => { setD(deal) }, [deal])
 
+  // IT SAVES AS YOU TYPE, LIKE EVERYTHING ELSE - 2 Dec 2026.
+  //
+  // Fabio: "any reason why this section only saves when we press Save at the
+  // bottom? we don't have that issue anywhere else in the portal."
+  //
+  // There was no reason. This panel was written on 2 September with a Save
+  // button at the foot, and when the rest of the portal moved to saving as you
+  // type it was never brought across. There was not even a note defending it,
+  // and it was the only screen in the portal that worked that way - which is
+  // how he noticed.
+  //
+  // THE DATES ARE THE RISK AND THEY ARE ALREADY SAFE. Every date here is an
+  // <input type="date">, which only fires a change on a whole date or an empty
+  // one - a half-typed date never reaches this. The text boxes are the ones
+  // that need the wait.
+  //
+  // THE FIRST RUN DOES NOT SAVE. Drawing a deal is not editing it, and writing
+  // on open would stamp settlement_updated_at every time somebody looked.
+  const settled = useRef(false)
+  useEffect(() => {
+    if (!settled.current) { settled.current = true; return }
+    const t = setTimeout(() => { void save() }, 800)
+    return () => clearTimeout(t)
+    // Keyed on the ANSWERS, so a parent re-render cannot restart the timer and
+    // postpone the write - the same trap the milestone screen fell into.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(draft)])
+
   useEffect(() => {
     setDraft({
       expected_settlement_date: d.expected_settlement_date || '',
@@ -39,7 +70,6 @@ export default function DealSettlementPanel({ deal, onUpdated, me }: {
       settlement_note: d.settlement_note || '',
       discharge_ready: d.discharge_ready,
       discharge_note: d.discharge_note || '',
-      outstandings: d.outstandings || '',
       next_action: d.next_action || '',
       next_action_due: d.next_action_due || '',
       funds_to_complete_checked: !!d.funds_to_complete_checked,
@@ -158,6 +188,14 @@ export default function DealSettlementPanel({ deal, onUpdated, me }: {
         )}
       </>}>
 
+      {/* WHERE THIS DEAL IS, IN ONE LINE.
+          2 Dec 2026, Fabio: "a little more colour, give some love." This is the
+          colour that earns its place - seven bars, the done ones green, the one
+          it is on red, the rest grey. Where a deal is, without reading a field.
+          It reads stepOf(), the same function the board columns read, so the
+          bar and the board cannot disagree. */}
+      {!d.settled_at && <TheRun deal={d} />}
+
       <div className="grid grid-cols-3 gap-3 px-4 py-4 max-[820px]:grid-cols-1">
         {/* The date a purchaser loses their deposit if finance is not approved.
             The most time critical date between lodgement and settlement, and the
@@ -184,9 +222,12 @@ export default function DealSettlementPanel({ deal, onUpdated, me }: {
               <option key={s} value={s}>{STATE_LABEL[s]}</option>)}
           </select></div>
 
-        <div><label className={lab}>Outstandings</label>
-          <input className={inp} placeholder="PEXA TOL, pending OFI" value={draft.outstandings || ''}
-            onChange={e => setDraft({ ...draft, outstandings: e.target.value })} /></div>
+        {/* THINGS, NOT A SENTENCE - 2 Dec 2026. See lib/outstandings.ts. It
+            writes straight through rather than sitting in the draft: a tick is
+            a whole answer and should not wait on a debounce. */}
+        <div><label className={lab + ' flex items-baseline'}>Outstandings
+          <OutstandingsCount deal={d} /></label>
+          <Outstandings deal={d} me={me} busy={busy} onWrite={patch => save(patch)} /></div>
 
         {/* HOW THE DOCUMENTS ARE BEING SIGNED. It decides what the client is
             told and which reminders appear - on an esign deal there is nothing
@@ -310,13 +351,50 @@ export default function DealSettlementPanel({ deal, onUpdated, me }: {
           onMove={patch => save(patch)} onTick={patch => save(patch)} />
       )}
 
-      <div className="flex items-center gap-3 px-4 py-3 border-t border-[#F6F2EA] bg-[#FDFCFA] flex-wrap">
-        <button type="button" onClick={() => save()} disabled={busy}
-          className="bg-ink text-page rounded-lg px-4 py-2 text-[12.5px] font-semibold hover:opacity-90 transition disabled:opacity-40">
-          {busy ? 'Saving…' : 'Save'}
-        </button>
-        <span className={`text-[12px] ${failed ? 'text-[#C4553B] font-medium' : 'text-faint'}`}>{msg}</span>
-      </div>
+      {/* NO SAVE BUTTON. What is left is the only part of it worth keeping:
+          what happened, and whether it landed. A failure is loud because a
+          screen that saves by itself has to be, or a refused write is a change
+          somebody believes they made. */}
+      {msg && (
+        <div className="flex items-center gap-3 px-4 py-2.5 border-t border-[#F6F2EA] bg-[#FDFCFA] flex-wrap">
+          <span className={`text-[12px] ${failed ? 'text-[#C4553B] font-medium' : 'text-faint'}`}>{msg}</span>
+        </div>
+      )}
     </Bubble>
+  )
+}
+
+
+/**
+ * THE RUN ALONG THE TOP.
+ *
+ * Seven bars and seven words: the steps behind this deal in green, the one it
+ * is on in red, the ones ahead grey.
+ *
+ * NOTHING NEW IS RECORDED FOR IT. stepOf() is the same function the settlements
+ * board reads to decide which column a card sits in, so this bar cannot say one
+ * thing while the board says another.
+ */
+function TheRun({ deal }: { deal: any }) {
+  const here = stepOf(deal)
+  const at = here ? RUN_STEPS.indexOf(here) : -1
+  return (
+    <div className="px-4 pt-3 pb-3 border-b border-[#F6F2EA]">
+      <div className="flex gap-[3px]">
+        {RUN_STEPS.map((s, i) => (
+          <span key={s} className={`flex-1 h-1 rounded-full ${
+            i < at ? 'bg-done' : i === at ? 'bg-chase' : 'bg-line'}`} />
+        ))}
+      </div>
+      <div className="flex gap-[3px] mt-[5px]">
+        {RUN_STEPS.map((s, i) => (
+          <span key={s}
+            className={`flex-1 text-center text-[8.5px] font-extrabold tracking-[.04em] uppercase leading-[1.25] ${
+              i < at ? 'text-done' : i === at ? 'text-chase' : 'text-faint'}`}>
+            {STEP_LABEL[s]}
+          </span>
+        ))}
+      </div>
+    </div>
   )
 }

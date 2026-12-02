@@ -231,6 +231,10 @@ export const LIGHT: readonly string[] = [
   'outstanding_by',
   'outstanding_items',
   'outstandings',
+  // THE SAME FACT, AS ITEMS - 2 Dec 2026. outstandings is kept as the ones
+  // still open so every old reader carries on; this is what the ticks are
+  // drawn from. See lib/outstandings.ts.
+  'outstandings_list',
   'phase',
   'phase_override',
   'phase_override_at',

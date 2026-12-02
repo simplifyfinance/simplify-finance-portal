@@ -54,7 +54,7 @@ describe('the board splits three columns and leaves the rest alone', () => {
 
 describe('the quick look can mark things off', () => {
   it('the strip is on it, and only on a deal that is on a step', () => {
-    expect(PEEK).toContain('<PeekSettlement deal={deal} onSaved={onSaved} />')
+    expect(PEEK).toContain('<PeekSettlement deal={deal} onSaved={onSaved} me={me} />')
     expect(STRIP).toContain('if (!step) return null')
   })
 
