@@ -360,13 +360,23 @@ export async function POST(req: NextRequest) {
     // checked the documents, Mel told Ellesse. It worked because Cath was
     // watching. This is the same message, sent by the portal.
     if (trigger === 'ready_for_review') {
-      // THE SAME PERSON THE PACK GOES TO, so there is one name to change in
-      // Settings rather than two that can drift apart. ellieEmail is resolved
-      // above from new_deal_notification_user_id.
-      if (!ellieEmail) {
+      // THE SAME PERSON THE PACK WILL GO TO, BY THE SAME RULE.
+      //
+      // 2 Dec 2026. This went to ellieEmail on the first cut, which is
+      // "when a new deal is created" in Settings. Wrong list entirely. Fabio:
+      // "it should push to salestrekker and it goes to the person as per
+      // screenshot we did 5 to Ellesse and then Ria if we hit 5 in a day...
+      // that will be the same rule when we press push to review."
+      //
+      // packEmail is the one the compliance pack uses - resolved at the top of
+      // this route by allocate(), so the review and the pack cannot land on two
+      // different desks: five a day to the first person, the rest to the
+      // second, leave respected, and a deal that already has somebody keeps
+      // them. See lib/compliance-allocation.ts.
+      if (!packEmail) {
         return NextResponse.json({
           ok: false,
-          error: 'Nobody is set to receive these in Settings, so there is nobody to send it to.',
+          error: 'Nobody is set in Settings to receive the compliance pack, so there is nobody to send this to.',
         }, { status: 409 })
       }
 
@@ -379,13 +389,46 @@ export async function POST(req: NextRequest) {
         dealId, dealName, clientName, brokerName,
         lenderName: lenderOnTheDeal((deal as any)?.lo_data || {}),
         gaps,
-        recipientEmail: ellieEmail,
-        recipientName: ellieName,
+        recipientEmail: packEmail,
+        recipientName: packName,
       })
       if (!sent.ok) {
         return NextResponse.json({ ok: false, error: sent.error || 'The email did not send.' }, { status: 502 })
       }
-      return NextResponse.json({ ok: true, to: ellieEmail, toName: ellieName, gaps: gaps.length })
+
+      // AND THE DEAL IS NOW THEIRS, so Push to SalesTrekker afterwards reaches
+      // the same person. Without this the review goes to Ellesse, the day moves
+      // on, and the pack she is holding lands on Ria.
+      //
+      // IT USES A SLOT, because the review IS the work being handed over - and
+      // a claim that did not count would let one person be given twenty reviews
+      // while the screen still said 0 of 5.
+      //
+      // ONLY THE FIRST TIME, same guard as the push. Sending the review again
+      // does not move the deal and does not spend a second slot.
+      if (packChosenId) {
+        try {
+          const { data: mine } = await supabase.from('deals')
+            .select('compliance_pack_user_id').eq('id', dealId).single()
+          if (!mine?.compliance_pack_user_id) {
+            const problem = await checkedWrite(
+              supabase.from('deals').update({
+                compliance_pack_user_id: packChosenId,
+                compliance_pack_user_name: packName,
+                compliance_pack_at: new Date().toISOString(),
+              }).eq('id', dealId),
+              'Who this deal was given to')
+            // Never fail the send over the record of it. The email has gone.
+            if (problem) console.error('[ready for review]', problem, packWhy)
+          }
+        } catch (e) {
+          console.error('[ready for review] not recorded', e)
+        }
+      }
+
+      return NextResponse.json({
+        ok: true, to: packEmail, toName: packName, gaps: gaps.length, why: packWhy,
+      })
     }
 
     if (trigger === 'changed_after_compliance') {

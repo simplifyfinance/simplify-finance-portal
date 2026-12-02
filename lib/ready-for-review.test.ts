@@ -93,7 +93,38 @@ describe('the route', () => {
   })
 
   it('and refuses out loud when nobody is set to receive it', () => {
-    expect(ROUTE).toContain('Nobody is set to receive these in Settings')
+    expect(ROUTE).toContain('Nobody is set in Settings to receive the compliance pack')
+  })
+
+  // THE SAME DESK AS THE PACK, BY THE SAME RULE - 2 Dec 2026.
+  //
+  // The first cut sent this to "when a new deal is created", which is a
+  // different person in Settings. Fabio: "it should push to salestrekker and it
+  // goes to the person as per screenshot we did 5 to Ellesse and then Ria if we
+  // hit 5 in a day... that will be the same rule when we press push to review."
+  it('goes to whoever the compliance pack goes to', () => {
+    const block = ROUTE.slice(ROUTE.indexOf("if (trigger === 'ready_for_review')"),
+                              ROUTE.indexOf("if (trigger === 'changed_after_compliance')"))
+    expect(block).toContain('recipientEmail: packEmail')
+    expect(block).toContain('recipientName: packName')
+    // The words survive in the note explaining why they went - that is what
+    // the note is for - so this looks for the code, not the name.
+    expect(block, 'this is the new-deal recipient, a different person in Settings')
+      .not.toMatch(/recipient(Email|Name): ellie/)
+  })
+
+  it('and claims the deal, so the push lands on the same desk', () => {
+    const block = ROUTE.slice(ROUTE.indexOf("if (trigger === 'ready_for_review')"),
+                              ROUTE.indexOf("if (trigger === 'changed_after_compliance')"))
+    expect(block).toContain('compliance_pack_user_id: packChosenId')
+    expect(block, 'a claim that does not count lets the cap be walked past')
+      .toContain('compliance_pack_at')
+  })
+
+  it('claiming it twice does not spend a second slot', () => {
+    const block = ROUTE.slice(ROUTE.indexOf("if (trigger === 'ready_for_review')"),
+                              ROUTE.indexOf("if (trigger === 'changed_after_compliance')"))
+    expect(block).toContain('if (!mine?.compliance_pack_user_id)')
   })
 })
 
