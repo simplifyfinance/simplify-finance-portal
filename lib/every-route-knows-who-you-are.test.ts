@@ -34,6 +34,11 @@ const ALLOWED: Record<string, string> = {
   // asking who is calling, and this is the same decision written twice because
   // the two tests guard different halves of it.
   'chase-clients': 'run by the clock, not a person - guarded by onlyTheScheduler() instead',
+  // THE SAME DECISION, THE SAME GUARD - 2 Dec 2026. The morning list of settled
+  // deals still waiting on a Loan ID. Called by the clock, so there is no staff
+  // member to look up; onlyTheScheduler() is what stands in its place, and the
+  // route reads deals and writes nothing at all.
+  'chase-loan-ids': 'run by the clock, not a person - guarded by onlyTheScheduler() instead',
 }
 
 function routes(dir: string, prefix = ''): string[] {

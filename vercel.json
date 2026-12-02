@@ -7,6 +7,10 @@
     {
       "path": "/api/chase-clients",
       "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/chase-loan-ids",
+      "schedule": "0 23 * * *"
     }
   ]
 }

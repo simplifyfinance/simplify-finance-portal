@@ -2,6 +2,16 @@
 // a PDF loses the bold and splits words across lines.
 import { siteUrl } from './ready-link'
 
+// WHERE EVERY SETTLEMENTS REMINDER GOES. Fabio, 2 Dec 2026: "all reminders go
+// to settlements@simplifyfinance.com.au, don't say Belle say team." One address
+// the whole team reads, so a reminder does not stop working on the day one
+// person is away - which is the day it matters most.
+//
+// Declared here rather than imported from lib/milestone-send.ts, which pulls in
+// every email builder in the portal: a notification route has no business
+// loading all of them to learn one address.
+export const SETTLEMENTS_INBOX = 'settlements@simplifyfinance.com.au'
+
 // SENDING, AND KNOWING WHETHER IT SENT.
 //
 // This used to swallow every error with "non-fatal - the underlying action
@@ -457,6 +467,61 @@ export async function notifyReadyForReview(params: {
 
   return sendResendEmail(recipientEmail || 'info@simplifyfinance.com.au',
     `Ready for review — ${dealName}`, html, undefined, undefined, idempotencyKey)
+}
+
+/**
+ * THE DEALS STILL WAITING ON A LOAN ID - one email a day, to the team.
+ *
+ * 2 Dec 2026. Settlements can already mark a deal settled and come back for the
+ * Loan IDs later - "I don't have them yet" has always done that. What has never
+ * existed is anything that tells them to come back, so a finished deal sat on a
+ * screen nobody reopens until the RCTI arrived without a match.
+ *
+ * TO settlements@, NOT TO A PERSON. Fabio, 2 Dec 2026: "all reminders go to
+ * settlements@simplifyfinance.com.au don't say Belle say team." A name in the
+ * greeting is a name that has to be maintained, and goes stale on the day
+ * somebody is away - which is exactly the day the reminder matters.
+ *
+ * ONE EMAIL, NOT ONE PER DEAL. Four settlements a week would otherwise be
+ * twenty emails, and twenty emails is a filter.
+ *
+ * NOTHING WAITING, NO EMAIL. The caller decides that - a daily email that is
+ * usually empty is a daily email nobody opens.
+ */
+export async function notifyLoanIdsWaiting(params: {
+  subject: string
+  deals: { dealId: string; dealName: string; line: string; urgent: boolean }[]
+}): Promise<SendResult> {
+  const { subject, deals } = params
+
+  const rows = deals.map(d => {
+    const edge = d.urgent ? '#F0D2CC' : '#EFEBE3'
+    const bg = d.urgent ? '#FBEEEB' : '#ffffff'
+    const detail = d.urgent ? '#9B3326' : '#77736C'
+    const weight = d.urgent ? '600' : '400'
+    return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px">
+      <tr><td bgcolor="${bg}" style="background:${bg};border:1px solid ${edge};border-radius:9px;padding:10px 13px">
+        <p style="font-family:Arial,sans-serif;font-size:13px;font-weight:600;margin:0"><span style="color:#1a1a1a;">${safeText(d.dealName)}</span></p>
+        <p style="font-family:Arial,sans-serif;font-size:12px;margin:3px 0 0;font-weight:${weight}"><span style="color:${detail};">${safeText(d.line)}</span></p>
+        <p style="font-family:Arial,sans-serif;font-size:12px;margin:6px 0 0"><a href="${siteUrl()}/deals/${d.dealId}" style="color:#107EA8;font-weight:700;text-decoration:none">Open the deal &rarr;</a></p>
+      </td></tr></table>`
+  }).join('')
+
+  const html = `<p>Morning team,</p>
+    <p>These have settled and are still waiting on a Loan ID from the bank.</p>
+    ${rows}
+    <p style="font-family:Arial,sans-serif;font-size:13px;line-height:1.55;margin:14px 0 16px"><span style="color:#666;">The boxes are on the deal card and on the Settlements screen &mdash; type the ID in and press Save. A deal comes off this list the next morning.</span></p>
+    <table cellpadding="0" cellspacing="0" border="0" style="margin:0"><tr>
+      <td bgcolor="#2DBEFF" style="background:#2DBEFF;border-radius:8px;padding:11px 20px">
+        <a href="${siteUrl()}/settlements" style="color:#08252F;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none">Open the Settlements board &rarr;</a>
+      </td>
+    </tr></table>`
+
+  // NOT COPIED TO info@. This is a working list for one team, every morning -
+  // the office does not need it, and copying it would be the kind of daily
+  // noise Fabio took off the compliance pack on 28 Oct.
+  return sendResendEmail(SETTLEMENTS_INBOX, subject, html,
+    undefined, undefined, undefined, false)
 }
 
 export async function notifyDocsToFile(params: {
