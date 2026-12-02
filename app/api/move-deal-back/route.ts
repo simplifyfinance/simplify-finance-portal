@@ -18,6 +18,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServer } from '@/lib/supabase-server'
 import { PHASE_LABEL, derivedPhaseOf, type Phase } from '@/lib/deal-phase'
 import { notifyDealMovedBack } from '@/lib/salestrekker-notify'
+import { creditNeedsToKnow } from '@/lib/whose-move-is-it'
 
 export async function POST(req: NextRequest) {
   try {
@@ -79,8 +80,12 @@ export async function POST(req: NextRequest) {
     const noteFailed = !!noteErr || !noted?.length
 
     // --- telling the assessor ------------------------------------------------
+    //
+    // ONLY WHEN IT COMES BACK TO THEM - 2 Dec 2026. Kylie, forwarding one that
+    // went to a credit officer about a Settled to Settlement booked move: "I
+    // don't think the CM needs this email?" See lib/whose-move-is-it.ts.
     let emailWarning: string | null = null
-    if (deal.assigned_credit_officer) {
+    if (deal.assigned_credit_officer && creditNeedsToKnow(from, target)) {
       const { data: officer } = await supabase.from('credit_officers')
         .select('name, user_id').eq('id', deal.assigned_credit_officer).single()
       let toEmail: string | null = null, toName: string | null = officer?.name || null

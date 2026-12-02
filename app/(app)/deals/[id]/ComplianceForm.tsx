@@ -1664,7 +1664,16 @@ Use the security address exactly as recorded. On a pre-approval it will already 
       }
       const said = await res.json().catch(() => ({} as any))
       await outcome({ state: 'sent', to: said?.to, packs: said?.packs })
-      alert('Compliance complete - the compliance team has been notified that this deal is ready to be issued.')
+      // THE PACK NOT GENERATING IS NOT A SUCCESS MESSAGE - 2 Dec 2026.
+      //
+      // The push worked and the email went, so this is not a failure either.
+      // But the three PDFs are the compliance record of what went to credit
+      // today, and until now their absence was invisible: the email said "Save
+      // the 0 attached PDFs" and nobody here was told anything at all.
+      alert(said?.packProblem
+        ? 'Compliance complete and the team has been notified - BUT the PDFs did not generate, '
+          + 'so nothing was attached. ' + said.packProblem
+        : 'Compliance complete - the compliance team has been notified that this deal is ready to be issued.')
     } catch (e: any) {
       await outcome({ state: 'failed',
         why: `The email failed to send (${e?.message || 'network error'}).` })

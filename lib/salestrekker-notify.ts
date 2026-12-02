@@ -207,6 +207,10 @@ export async function notifyEllieCreateCard(params: {
 // files two of.
 function attachmentCount(attachments?: { filename: string }[]): string {
   const n = (attachments || []).length
+  // NOUGHT IS NOT A COUNT, IT IS A DIFFERENT EMAIL. The caller draws a warning
+  // instead - this is here so the sentence can never be built from nothing
+  // again if somebody adds a third caller.
+  if (n === 0) return 'attached PDFs'
   if (n === 1) return 'attached PDF'
   const word = n === 2 ? 'two' : n === 3 ? 'three' : String(n)
   return `${word} attached PDFs`
@@ -277,6 +281,22 @@ export async function notifyCrisMoveCard(dealName: string, brokerName: string, a
     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px">
       <tr><td style="font-family:Arial,sans-serif;font-size:15px;font-weight:700;padding:0 0 12px"><span style="color:#141C24;">What to do</span></td></tr>
 
+      ${(attachments || []).length === 0 ? `
+      <!-- NOTHING CAME OUT, AND IT SAYS SO - 2 Dec 2026.
+           This printed "Save the 0 attached PDFs to OneDrive" on a live email.
+           Fabio: "this one no attachment was sent." The counter turned 1 into
+           "attached PDF", 2 into "two", 3 into "three" and anything else into
+           the bare number - nobody wrote the nought case because nought was not
+           supposed to be possible.
+           The step is not quietly dropped: these PDFs are the compliance record
+           of what went to credit today, so their absence is the news. -->
+      <tr><td bgcolor="#FBEEEB" style="background:#FBEEEB;border-radius:8px;padding:13px 16px">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr><td style="font-family:Arial,sans-serif;font-size:14px;font-weight:700;padding:0 0 4px"><span style="color:#9B3326;">1 &nbsp;The PDFs did not generate &mdash; nothing is attached</span></td></tr>
+          <tr><td style="font-family:Arial,sans-serif;font-size:13px;line-height:1.55;padding:0 0 6px"><span style="color:#6B4440;">There is nothing to file. They are the compliance record of what went to credit today, so this deal still needs them.</span></td></tr>
+          <tr><td style="font-family:Arial,sans-serif;font-size:13px;line-height:1.55"><span style="color:#6B4440;"><b>Tell Fabio, and carry on with step 2.</b> The boxes below are unaffected &mdash; they come off the portal, not the PDFs.</span></td></tr>
+        </table>
+      </td></tr>` : `
       <tr><td bgcolor="#FDF6E7" style="background:#FDF6E7;border-radius:8px;padding:13px 16px">
         <table width="100%" cellpadding="0" cellspacing="0" border="0">
           <tr><td style="font-family:Arial,sans-serif;font-size:14px;font-weight:700;padding:0 0 4px"><span style="color:#8A6218;">1 &nbsp;Save the ${attachmentCount(attachments)} to OneDrive</span></td></tr>
@@ -284,7 +304,7 @@ export async function notifyCrisMoveCard(dealName: string, brokerName: string, a
           ${(answers?.attachmentNames || []).map(nm => `<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:6px;padding:7px 10px;font-family:Arial,sans-serif;font-size:12.5px"><span style="color:#141C24;">${nm}</span></td></tr><tr><td style="padding:4px 0 0"></td></tr>`).join('')}
           ${(answers?.attachmentNames || []).some(isBrokerNotes) ? `<tr><td style="font-family:Arial,sans-serif;font-size:13px;line-height:1.55;padding:6px 0 0"><span style="color:#8A6218;"><b>Broker Notes also goes in the lodgement folder.</b> It is what gets pasted into the lender&rsquo;s portal, so it needs to sit with the lodgement, not only in the client folder.</span></td></tr>` : ''}
         </table>
-      </td></tr>
+      </td></tr>`}
       <tr><td style="padding:8px 0 0"></td></tr>
 
       <tr><td bgcolor="#EAF6FD" style="background:#EAF6FD;border-radius:8px;padding:13px 16px">

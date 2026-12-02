@@ -11,6 +11,7 @@ import { proceedLinkIsLive, daysSinceSent, expiredFileNote,
 
 import type { ProceedStage } from './next-steps-copy'
 import { siteUrl } from './site-url'
+import { whoIsOnCredit } from './who-is-on-credit'
 import { lenderToRecord, lenderOnOffer } from './client-lender-choice'
 
 // Reading the deal, without touching it.
@@ -115,11 +116,24 @@ export type ProceedBy = { source: 'client' | 'office'; name?: string | null }
 // documents are coming.
 async function notifyBrokerOfProgress(
   deal: any, dealId: string, stage: ProceedStage, docs: DocRequestResult | null,
-  lender?: string | null,
+  lender?: string | null, supabase?: any,
 ) {
   try {
     const brokerRecord = await resolveBrokerProfile(deal.assigned_broker)
     if (!brokerRecord?.email) return
+
+    // AND THE CREDIT ASSESSOR ON THE FILE - 2 Dec 2026.
+    //
+    // Fabio, on this email: "why credit assigned to the file not CC'd on this?"
+    // He is right. This is the one email that says a client has picked a bank,
+    // which is the moment the assessor's work becomes real - and they were the
+    // only person on the deal not told.
+    //
+    // COPIED, NOT ADDRESSED. The broker owns the client and the email is
+    // written to him; the assessor needs to know it happened.
+    const onCredit = supabase ? await whoIsOnCredit(supabase, deal) : null
+    const copies = ['info@simplifyfinance.com.au',
+                    ...(onCredit?.email ? [onCredit.email] : [])]
     const nextStageLabel = stage === 'BC' ? 'Lending Options' : 'Compliance'
     await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -127,7 +141,7 @@ async function notifyBrokerOfProgress(
       body: JSON.stringify({
         from: 'Simplify Finance Portal <notifications@simplifyfinance.com.au>',
         to: brokerRecord.email,
-        cc: 'info@simplifyfinance.com.au',
+        cc: copies,
         // THE SUBJECT IS THE NEWS, NOT THE FILING.
         //
         // 12 Nov 2026. Fabio: "brokers are saying it's not clear the client
@@ -351,7 +365,7 @@ export async function markProceeded(
         } catch (e: any) {
           outcome = { ok: false, status: 500, sent: 0, error: e?.message || 'The document request did not run.' }
         }
-        await notifyBrokerOfProgress(deal, dealId, stage, outcome)
+        await notifyBrokerOfProgress(deal, dealId, stage, outcome, undefined, supabase)
       })
     } else {
       // THE LENDER THE CLIENT AGREED TO, READ OFF THE DEAL - NEVER OFF THE LINK.
@@ -402,7 +416,7 @@ export async function markProceeded(
         } catch (e) {
           console.error('[proceed] the move-card notice did not send', e)
         }
-        await notifyBrokerOfProgress(deal, dealId, stage, null, agreed)
+        await notifyBrokerOfProgress(deal, dealId, stage, null, agreed, supabase)
       })
     }
 

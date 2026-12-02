@@ -476,6 +476,9 @@ export async function POST(req: NextRequest) {
       // handover. It is wanted in the inbox even by the person who pressed the
       // button.
       const attachments: { filename: string; content: string }[] = []
+      // Why nothing came out, where nothing came out. Said back to whoever
+      // pressed the button rather than kept in a log nobody reads.
+      let packFailed = ''
 
       try {
         const summaryResult = await generateSummaryPdfBuffer(dealId, supabase)
@@ -552,7 +555,16 @@ export async function POST(req: NextRequest) {
           }
         }
       } catch (e) {
-        // Non-fatal — PDF generation/upload failure should never block the actual SalesTrekker push
+        // NON-FATAL, BUT NOT SILENT - 2 Dec 2026.
+        //
+        // This catch was empty, with a comment saying a PDF failure should
+        // never block the push. Half right: the push must not be blocked, and
+        // the failure must not vanish either. On 1 December all three PDFs
+        // failed on Belinda Benson and the email went out reading "Save the 0
+        // attached PDFs to OneDrive" - and nobody found out until Fabio
+        // forwarded it. The reason had already been thrown away.
+        packFailed = e instanceof Error ? e.message : String(e)
+        console.error('[notify-salestrekker] the compliance pack did not generate', e)
       }
 
       const answers = (deal as any)?.push_answers || null
@@ -685,6 +697,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ok: true,
         to: [packEmail, packName].filter(Boolean).join(' and ') || 'the compliance team',
+        // THE SCREEN SAYS IT, NOT ONLY THE LOG. A pack that did not generate is
+        // a compliance record that does not exist, and the person who pressed
+        // the button is the only one in a position to do anything about it.
+        packProblem: attachments.length === 0
+          ? `The PDFs did not generate${packFailed ? ` (${packFailed})` : ''}. The email went without them - tell Fabio.`
+          : undefined,
         packs: attachments.length,
       })
     }
