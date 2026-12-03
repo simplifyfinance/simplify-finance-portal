@@ -1,7 +1,8 @@
 -- THE SECOND APPLICANT ON A DEAL CAN BE SEEN. 27 Nov 2026.
 --
--- Run on production 27 Nov 2026. MUST BE RUN ON SYDNEY TOO, or the second
--- applicant goes invisible again the moment the portal moves.
+-- Run on production 27 Nov 2026, and on Sydney staging 3 Dec 2026 - 5 links
+-- there against 410 on live. Both databases now carry it and the trigger keeps
+-- it current, so the second applicant cannot go invisible again.
 --
 -- WHAT WAS WRONG. The first person on a deal has a proper link - deals.client_id
 -- - so looking them up is instant. The second person had no link at all. They
@@ -74,7 +75,14 @@ for each row execute function public.keep_deal_applicants();
 -- half: a client reached through deal_applicants rather than deals.client_id.
 begin;
 
-drop policy "Client visibility via deals" on public.clients;
+-- IF EXISTS, BECAUSE THIS HAS TO RUN ON A DATABASE THAT NEVER HAD IT.
+--
+-- 3 Dec 2026. Staging was the only table missing from staging, and running this
+-- there failed on this line: a bare drop of a policy that was not there takes
+-- the whole transaction with it. Live had the policy, so the day it was written
+-- it worked, and the one database it still needed to run on was the one it
+-- could not run on.
+drop policy if exists "Client visibility via deals" on public.clients;
 
 create policy "Client visibility via deals" on public.clients
 for select using (

@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import AskForThisNext from '@/components/AskForThisNext'
 import { createSupabaseBrowser } from '@/lib/supabase-browser'
@@ -22,7 +22,7 @@ import { sameBroker } from '@/lib/broker-key'
 import { whyNoPlan, lastWorkdayBefore } from '@/lib/the-week'
 import YesterdayDid from '@/components/YesterdayDid'
 import {
-  stillOwed, whereSheIsUpTo, yesterdayShown, type Added as DoneAdded,
+  stillOwed, whereSheIsUpTo, yesterdayShown, withAdded, keyOf, type Added as DoneAdded,
 } from '@/lib/the-morning-three'
 import {
   draftDay, finishedOn, finishedAcross, planBoard, notTold, stageWaitingOn, stageOrClient,
@@ -364,6 +364,41 @@ export default function TodayPlan({
   const yesterday = useMemo(
     () => meOfficerId ? finishedOn(deals, meOfficerId, yesterdayDate) : [],
     [deals, meOfficerId, yesterdayDate])
+
+  // WHAT SHE ALREADY SAID, CARRIED OVER INSTEAD OF ASKED AGAIN.
+  //
+  // 3 Dec 2026. Fabio: "whats the rationale of ticking something completed
+  // today and not prepopulating tomorrow??" There was none. She ticks files off
+  // through the day and the next morning the portal asked her the same question
+  // from scratch, which is how a routine stops getting done.
+  //
+  // THE TICK AND THE RECORD ARE STILL TWO FACTS. The tick is hers - "finished
+  // with this file". The list below it is what the portal watched finish on the
+  // deals. Where they agree there is nothing to do. Where she ticked something
+  // the deal does not show, that is the one row worth her attention, and until
+  // today nobody could see it at all.
+  const tickedYesterday = useMemo(() => {
+    const ids: string[] = ((myRow?.yesterdayTicked || []) as any[]).map(String)
+    const byName = new Map(deals.map(d => [String(d.id), String(d.deal_name || '')]))
+    return ids.map(id => ({ id, name: byName.get(id) || '' })).filter(x => x.name)
+  }, [myRow, deals])
+
+  // ONLY UNTIL SHE HAS AGREED. Once the day is confirmed the list is a record,
+  // and a record that keeps growing on its own is not one.
+  useEffect(() => {
+    if (yOk) return
+    const sawIt = new Set(yesterday.map(d => String(d.id)))
+    const gone = new Set(yRemoved)
+    const extra = tickedYesterday
+      .filter(t => !sawIt.has(t.id))
+      .map(t => ({ id: t.id, name: t.name, what: 'ticked off' }))
+      .filter(a => !gone.has(keyOf(a.id, a.what)))
+    if (!extra.length) return
+    setYAdded(prev => {
+      const next = extra.reduce((acc, a) => withAdded(acc, a), prev)
+      return next.length === prev.length ? prev : next
+    })
+  }, [tickedYesterday, yesterday, yOk, yRemoved])
 
   const elsewhere = useMemo(() => deals
     .filter(d => meOfficerId
@@ -875,6 +910,7 @@ export default function TodayPlan({
               setRemoved={setYRemoved}
               savedAt={yOk}
               busy={busy}
+              ticked={tickedYesterday.map(t => t.id)}
               onConfirm={() => void confirmYesterday()}
               dayWords={dayMonth(yesterdayDate)}
             />

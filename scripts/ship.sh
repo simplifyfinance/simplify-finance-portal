@@ -211,6 +211,18 @@ if ! ./scripts/check-typed-fields.sh; then
   exit 1
 fi
 
+# A TABLE NOBODY MAY READ IS A BLANK SCREEN.
+#
+# 3 Dec 2026. The reviews table shipped with its policies and no grant, so every
+# screen that touched it came back empty - the portal's and the client's both -
+# and nothing said why. Fabio found it by looking at a blank page.
+echo "Checking a new table can be read..."
+if ! ./scripts/check-grants.sh; then
+  echo
+  echo "NOT SHIPPED - a migration creates a table and nothing may open it."
+  exit 1
+fi
+
 # The refinance figures go straight into a client's email. They were covered by
 # tests from the start, but the runner was never installed, so for months the
 # checks existed and never ran. They run here now, before anything is built.

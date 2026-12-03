@@ -345,6 +345,21 @@ export default async function Dashboard(
     })),
     notes: (byOfficer.get(o.id)?.notes || {}) as Record<string, string>,
     onItNow: byOfficer.get(o.id)?.on_it_now || null,
+    // WHAT SHE TICKED OFF ON HER LAST WORKING DAY.
+    //
+    // 3 Dec 2026. She ticks files off as she goes, and the next morning the
+    // portal asked her the same question again. Fabio: "whats the rationale of
+    // ticking something completed today and not prepopulating tomorrow??"
+    // There wasn't one.
+    //
+    // The tick is on the DEAL, not on a stage - "finished with Erin Boyling" -
+    // so what comes across is a deal id and nothing more. Which stage, if any,
+    // the portal saw finish is a separate fact, and keeping them separate is
+    // what makes the disagreement visible instead of invisible.
+    yesterdayTicked: Object.entries(
+      (yesterdayPlans.get(String(o.id))?.tracking || {}) as Record<string, string>)
+      .filter(([, mark]) => mark === 'done')
+      .map(([id]) => String(id)),
     yesterdayOkAt: byOfficer.get(o.id)?.yesterday_ok_at || null,
     informedAt: byOfficer.get(o.id)?.informed_at || null,
     yesterdayAdded: (byOfficer.get(o.id)?.yesterday_added || []) as any[],

@@ -42,16 +42,31 @@ playwright.config.ts. Roughly 2 minutes instead of 7. A fresh-day job with proof
 at every step - this is the gate that caught a broken Lending Options tab on
 16 Sep, and a fast gate nobody trusts is worth nothing.
 
-### 3. Staging - parked
-The honest position: staging was never a copy of production. **16 tables exist
-live with no file anywhere that creates them.** Bringing it up needs
-production's real schema pulled out properly (pg_dump via libpq, already
-installed on the Mac). A sit-down job. Nothing day to day depends on it.
+### 3. Staging - DONE, 3 Dec 2026
+Staging and live are the same shape. Checked by counting every table and every
+column on both and diffing the two lists rather than reading them:
 
-Project refs, corrected 30 Nov 2026 after the move: production
-`owcbeqwaaflhqiylzvou` (Sydney), staging `jjxelxgpvyiprsnqhgql` (Sydney).
-The old pair - `brjytbuirbupatjtauhx` (Singapore) and `jfgsyotmvwxeaohwdejv`
-(Seoul) - are kept until 7 Dec 2026 and then deleted.
+    select table_name, count(*) as columns
+    from information_schema.columns
+    where table_schema = 'public'
+    group by table_name order by table_name;
+
+**64 tables, one difference.** `deal_applicants` existed on live and not on
+staging - which mattered, because it is the table the `clients` visibility rule
+reaches through to let a second applicant see their own record. Staging was not
+just missing a table, it was missing a permission.
+
+`docs/the-second-applicant-can-be-seen.sql` now runs on a database that never
+had it (`drop policy` needed `if exists`), and it has been run on staging: 5
+links there against 410 on live. The trigger went with it, so it stays current.
+
+The note that used to be here said "16 tables exist live with no file anywhere
+that creates them". That is no longer true of the shape; it may still be true
+that some tables have no migration file, which is a different job.
+
+Project refs: production `owcbeqwaaflhqiylzvou` (Sydney), staging
+`jjxelxgpvyiprsnqhgql` (Sydney). The old Singapore and Seoul projects were
+deleted on 3 Dec 2026.
 
 ### 3b. The robot's sign-in, and two things that cost an hour on 30 Nov
 The browser stage failed with "THE ROBOT IS NOT SIGNED IN", and

@@ -24,8 +24,10 @@ the private repo `simplifyfinance/simplify-finance-portal` and the working chat.
   |---|---|---|
   | **Live portal** | `owcbeqwaaflhqiylzvou` | Sydney, `ap-southeast-2` |
   | Staging, what ships test against | `jjxelxgpvyiprsnqhgql` | Sydney |
-  | Old live portal, keep until 7 Dec | `brjytbuirbupatjtauhx` | Singapore |
-  | Old staging, keep until 7 Dec | `jfgsyotmvwxeaohwdejv` | Seoul |
+
+  The old Singapore (`brjytbuirbupatjtauhx`) and Seoul (`jfgsyotmvwxeaohwdejv`)
+  projects were **deleted on 3 Dec 2026**, four days early. Nothing referenced
+  them - not the repo, not Vercel. All client data is in Sydney and nowhere else.
 
 - Staging is a real separate project as of 25 November, but it is **thin** - four
   deals against production's 325. A test that passes on it may be passing because
