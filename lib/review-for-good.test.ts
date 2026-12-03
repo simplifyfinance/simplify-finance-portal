@@ -9,7 +9,7 @@ import {
   reviewRecipientsOf, sharesAnAddress, officeMonth,
   panelFor, panelSummary, stageOf, dueForAsk,
   isOwed, owed, owedForMonth, money, brokerRates,
-  charitiesFrom, charityName, linksFor, CHARITY_FALLBACK,
+  charitiesFrom, charityName, linksFor, replyLink, headline, namesForTransfer, CHARITY_FALLBACK,
   counterIsPublic, counterLine,
   type ReviewRow,
 } from './review-for-good'
@@ -223,7 +223,12 @@ describe('what each broker is getting', () => {
       row({ id: 'r2', stage: 'settlement' }),                       // same Sarah, asked again
     ]
     const [mark] = brokerRates(rows)
-    expect(mark).toEqual({ brokerKey: 'mark', asked: 1, reviewed: 1, rate: 100 })
+    expect(mark.asked).toBe(1)
+    expect(mark.reviewed).toBe(1)
+    expect(mark.rate).toBe(100)
+    // The money counts every ask; the rate counts every person. Two different
+    // questions, and this is the row where they disagree on purpose.
+    expect(mark.cents).toBe(2500)
   })
 
   it('does count two different people twice', () => {
@@ -231,7 +236,8 @@ describe('what each broker is getting', () => {
       row({ reviewed_at: '2026-12-01T00:00:00Z' }),
       row({ id: 'r2', applicant_email: 'michael@example.com' }),
     ]
-    expect(brokerRates(rows)[0]).toEqual({ brokerKey: 'mark', asked: 2, reviewed: 1, rate: 50 })
+    const [mark] = brokerRates(rows)
+    expect([mark.asked, mark.reviewed, mark.rate]).toEqual([2, 1, 50])
   })
 
   it('keeps brokers apart', () => {
@@ -269,7 +275,32 @@ describe('the charities and the links are settings, not code', () => {
     } }
     expect(linksFor(settings, 'Simplify').google).toBe('https://g.example/simplify')
     expect(linksFor(settings, 'navigate').productreview).toBe('')
-    expect(linksFor(settings, 'nobody')).toEqual({ google: '', productreview: '' })
+    const none = linksFor(settings, 'nobody')
+    expect([none.google, none.productreview]).toEqual(['', ''])
+  })
+
+  // 3 Dec 2026. Replying happens in the business dashboard, behind our own
+  // login - a different address from the one a client is sent to write in.
+  it('and a separate place to reply, falling back to the dashboard front door', () => {
+    const none = linksFor(null, 'simplify')
+    expect(none.googleReplies).toBe('https://business.google.com/reviews')
+    expect(none.productreviewReplies).toBe('https://www.productreview.com.au/business')
+    const set = linksFor({ review_links: { simplify: { googleReplies: 'https://g.example/manage' } } },
+      'simplify')
+    expect(set.googleReplies).toBe('https://g.example/manage')
+  })
+
+  it('sends you to the place the review actually landed', () => {
+    expect(replyLink(null, { posted_to: 'google', brand: 'simplify' })?.where).toBe('Google')
+    expect(replyLink(null, { posted_to: 'productreview', brand: 'simplify' })?.where)
+      .toBe('ProductReview')
+  })
+
+  // Three stars and under are never asked to post anywhere, so there is nowhere
+  // to reply - and the screen offers a phone call instead.
+  it('and nowhere at all for a review nobody posted', () => {
+    expect(replyLink(null, { posted_to: null, brand: 'simplify' })).toBe(null)
+    expect(replyLink(null, { brand: 'simplify' })).toBe(null)
   })
 })
 
@@ -300,5 +331,62 @@ describe('the counter on the client page', () => {
   it('does not say "1 clients"', () => {
     expect(counterLine([row({ reviewed_at: '2026-12-01T00:00:00Z' })]))
       .toBe('So far 1 client has done this — $25 between the two causes.')
+  })
+})
+
+describe('the four numbers at the top', () => {
+  const rows: ReviewRow[] = [
+    row({ applicant_email: 'a@x.com', reviewed_at: '2026-12-01T00:00:00Z', stars: 5,
+          posted_to: 'google', donated_at: '2026-12-02T00:00:00Z' }),
+    row({ id: 'r2', applicant_email: 'b@x.com', reviewed_at: '2026-12-02T00:00:00Z', stars: 4,
+          posted_to: 'productreview' }),
+    row({ id: 'r3', applicant_email: 'c@x.com', reviewed_at: '2026-12-03T00:00:00Z', stars: 3 }),
+    row({ id: 'r4', applicant_email: 'd@x.com' }),                      // asked, no answer
+    row({ id: 'r5', applicant_email: 'A@X.com', stage: 'settlement' }), // same person, asked twice
+  ]
+
+  it('counts people asked and people who answered, not asks', () => {
+    const h = headline(rows)
+    expect(h.asked).toBe(4)
+    expect(h.reviewed).toBe(3)
+    expect(h.rate).toBe(75)
+  })
+
+  it('averages the stars to one decimal', () => {
+    expect(headline(rows).stars).toBe(4)
+  })
+
+  it('says how many went public and where', () => {
+    const h = headline(rows)
+    expect([h.posted, h.google, h.productreview]).toEqual([2, 1, 1])
+  })
+
+  it('keeps paid and owed apart', () => {
+    const h = headline(rows)
+    expect(money(h.donatedCents)).toBe('$25')
+    expect(money(h.owedCents)).toBe('$50')
+    expect(h.owedPeople).toBe(2)
+  })
+
+  it('says nothing silly on an empty book', () => {
+    const h = headline([])
+    expect([h.asked, h.reviewed, h.rate, h.stars, h.posted]).toEqual([0, 0, 0, 0, 0])
+  })
+})
+
+describe('the names for the transfer', () => {
+  it('groups them by cause with the money on each', () => {
+    const out = namesForTransfer([
+      row({ reviewed_at: 'x', charity: 'bear_cottage', applicant_name: 'Sarah Whitfield' }),
+      row({ id: 'r2', reviewed_at: 'x', charity: 'bear_cottage', applicant_name: 'Dean Okafor' }),
+      row({ id: 'r3', reviewed_at: 'x', charity: 'schf_randwick', applicant_name: 'Priya Nair' }),
+    ], null)
+    expect(out).toContain('Bear Cottage, Manly — $50')
+    expect(out).toContain('Sarah Whitfield, Dean Okafor')
+    expect(out).toContain('Priya Nair')
+  })
+
+  it('is empty when nothing is owed', () => {
+    expect(namesForTransfer([], null)).toBe('')
   })
 })

@@ -30,6 +30,7 @@ import DealProgress, { currentStage } from './DealProgress'
 import DealSettlement from './DealSettlement'
 import DealSettlementPanel from './DealSettlementPanel'
 import ReviewForGood from '@/components/ReviewForGood'
+import FinishedWithIt from '@/components/FinishedWithIt'
 import TheDealTrail from '@/components/TheDealTrail'
 import OfferAccepted from '@/components/OfferAccepted'
 import DealCommission from './DealCommission'
@@ -98,7 +99,13 @@ const TAB_ICON: Record<string, React.ReactNode> = {
   FileNotes: ic('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'),
 }
 
-export default function DealPageClient({ deal, initialStage, userRole }: { deal: any; initialStage?: string; userRole?: string }) {
+export default function DealPageClient({ deal, initialStage, userRole, myOfficerId = null, serverToday = '' }: {
+  deal: any; initialStage?: string; userRole?: string
+  /** Her credit_officers id, when the person looking is one. */
+  myOfficerId?: string | null
+  /** Today in Sydney, from the server. */
+  serverToday?: string
+}) {
   const validStages = ['FactFind', 'Statements', 'BC', 'LO', 'Compliance', 'FileNotes', 'Documents']
   // A LINK THAT NAMES A TAB OPENS ON THAT TAB.
   //
@@ -919,6 +926,11 @@ export default function DealPageClient({ deal, initialStage, userRole }: { deal:
               shows what came back the first time and offers to ask again. A
               deal that has not reached formal draws nothing at all.
               3 Dec 2026, see components/ReviewForGood.tsx. */}
+          {/* SHE FINISHED A PIECE OF WORK AND IT IS ON HER DAY. Credit only,
+              only on the day it happened, and it draws nothing for anybody
+              else. 3 Dec 2026, components/FinishedWithIt.tsx. */}
+          <FinishedWithIt deal={dealData} officerId={myOfficerId ?? null}
+            today={serverToday || new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' })} />
           <ReviewForGood deal={dealData} brokerName={brokerLabel(dealData.assigned_broker)} />
           <DealSettlementPanel deal={dealData} me={me} onUpdated={(patch) => setDealData((prev: any) => ({ ...prev, ...patch }))} />
           <DealCommission deal={dealData} />

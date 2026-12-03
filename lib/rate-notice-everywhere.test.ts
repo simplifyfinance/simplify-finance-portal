@@ -64,6 +64,12 @@ const NOT_CLIENT_FACING: Record<string, string> = {
   // is sent it, which is the whole reason it holds the submission notes.
   'lib/the-loan-now.ts':            'builds the loan details; the offer accepted email that prints them carries the notice',
   'lib/purchase-handover.ts':       'the purchase handover goes to the lender and onto the file, never to a client',
+  // 3 Dec 2026, AND IT IS NOT AN INTEREST RATE AT ALL. The Reviews tab prints
+  // "73%" against a broker - the share of clients asked who answered. The guard
+  // is right to look at anything written as a number and a percent sign, and
+  // right not to try to tell interest from conversion by reading the variable
+  // name. It is an internal screen; no client is ever sent it.
+  'app/(app)/reviews/ReviewsClient.tsx': 'the Reviews tab is ours - that percentage is a reply rate, not a loan rate, and no client sees this screen',
   // 21 Oct 2026. Same shape as the line above and caught by this guard on
   // the first run, which is what it is for. It builds the loan details the
   // offer accepted email prints, and that email carries the notice - see

@@ -763,3 +763,70 @@ export async function notifyDonationRun(params: {
 
   return sendResendEmail(to, subject, html, undefined, undefined, undefined, false)
 }
+
+/**
+ * NOBODY HAS SET A DAY, AT HALF PAST TEN.
+ *
+ * 3 Dec 2026. Fabio: "an email is sent to them and Catherine and Alan if they
+ * haven't allocated their day in the morning."
+ *
+ * Her own name is on it and so is she - this is a nudge to a person, copied to
+ * the two who need to know, not a report about her behind her back.
+ */
+export async function notifyNoDaySet(params: {
+  to: string[]
+  subject: string
+  name: string
+  lines: string[]
+}): Promise<SendResult> {
+  const { to, subject, name, lines } = params
+  if (to.length === 0) return { ok: true } as SendResult
+
+  const html = `<p>Morning,</p>
+    <p style="font-family:Arial,sans-serif;font-size:13.4px;line-height:1.6;margin:0 0 12px"><span style="color:#1a1a1a;">It is half past ten and ${safeText(name)} has nothing set for today.</span></p>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 15px">
+      <tr><td bgcolor="#F7F4EF" style="background:#F7F4EF;border-radius:9px;padding:12px 14px">
+        ${lines.map(l => `<p style="font-family:Arial,sans-serif;font-size:13px;line-height:1.6;margin:0 0 4px"><span style="color:#17140F;">${safeText(l)}</span></p>`).join('')}
+      </td></tr></table>
+    <table cellpadding="0" cellspacing="0" border="0" style="margin:0"><tr>
+      <td bgcolor="#2DBEFF" style="background:#2DBEFF;border-radius:8px;padding:11px 20px">
+        <a href="${siteUrl()}/dashboard" style="color:#08252F;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none">Open Today &rarr;</a>
+      </td></tr></table>`
+
+  return sendResendEmail(to.join(', '), subject, html, undefined, undefined, undefined, false)
+}
+
+/**
+ * HOW THE DAY WENT, AT FOUR.
+ *
+ * One email, after the answers are in. Not one per person and not one per deal:
+ * four lines and Catherine and Alan know where the day landed. Anybody who did
+ * not answer is named too - silence is the thing worth knowing and the thing
+ * that is invisible today.
+ */
+export async function notifyEndOfCreditDay(params: {
+  to: string[]
+  subject: string
+  people: { name: string; line: string }[]
+  dragging?: string
+}): Promise<SendResult> {
+  const { to, subject, people, dragging } = params
+  if (to.length === 0) return { ok: true } as SendResult
+
+  const rows = people.map(p => `
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 11px">
+      <tr><td bgcolor="#ffffff" style="background:#ffffff;border-left:2px solid #E8E2D8;padding:0 0 0 13px">
+        <p style="font-family:Arial,sans-serif;font-size:12.6px;font-weight:700;margin:0 0 3px"><span style="color:#1a1a1a;">${safeText(p.name)}</span></p>
+        <p style="font-family:Arial,sans-serif;font-size:12.6px;line-height:1.6;margin:0"><span style="color:#6F6A62;">${safeText(p.line)}</span></p>
+      </td></tr></table>`).join('')
+
+  const html = `<p>Afternoon,</p>
+    ${rows}
+    ${dragging ? `<p style="font-family:Arial,sans-serif;font-size:13px;line-height:1.6;margin:4px 0 14px"><span style="color:#1a1a1a;">${safeText(dragging)}</span></p>` : ''}
+    <table cellpadding="0" cellspacing="0" border="0" style="margin:0"><tr>
+      <td bgcolor="#2DBEFF" style="background:#2DBEFF;border-radius:8px;padding:11px 20px">
+        <a href="${siteUrl()}/dashboard" style="color:#08252F;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none">Open Today &rarr;</a>
+      </td></tr></table>`
+
+  return sendResendEmail(to.join(', '), subject, html, undefined, undefined, undefined, false)
+}

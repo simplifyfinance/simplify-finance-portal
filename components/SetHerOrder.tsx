@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { createSupabaseBrowser } from '@/lib/supabase-browser'
 import { checkedWrite } from '@/lib/checked-write'
 import { orderPatch, orderFrom, moveBy, takeOff, putOn } from '@/lib/the-order-from-above'
+import { trackingOf, markPatch, movedCount, type Mark } from '@/lib/the-credit-day'
+import { dealMatches } from '@/lib/deal-search'
 import { moveWords } from '@/lib/the-credit-morning'
 
 // MANAGEMENT SETS THE ORDER.
@@ -23,11 +25,23 @@ import { moveWords } from '@/lib/the-credit-morning'
 // handover, so it is offered first and never demanded.
 const ARROW = 'rounded-[3px] border border-line bg-page px-[4px] py-[2px] text-[8px] leading-none text-faint'
 
-export default function SetHerOrder({ officerId, name, plan, deals, me, onDone,
-  others = [], framed = true }: {
+export default function SetHerOrder({ officerId, name, planDate, plan, deals, me, onDone,
+  others = [], framed = true, history = [], flags = {} }: {
   officerId: string
   name: string
-  /** Her daily_plans row for today, or null if she has none yet. */
+  /**
+   * THE DAY THIS COLUMN IS. 3 Dec 2026, and the reason this prop exists.
+   *
+   * It used to take the date off `plan.plan_date`. A credit officer who has not
+   * set her day has no row, so there was no date, so the upsert sent none and
+   * the database refused: "null value in column plan_date violates not-null
+   * constraint". Kylie saw it trying to set Katie's order - and Katie, who had
+   * set nothing, was exactly the person she most needed to direct.
+   *
+   * The date now comes from the server, like every other date on this page.
+   */
+  planDate: string
+  /** Her daily_plans row for this date, or null if she has none yet. */
   plan: any
   /** Her open deals, newest order irrelevant - this is what can be ordered. */
   deals: Array<{ id: string; deal_name?: string; where?: string }>
@@ -40,8 +54,19 @@ export default function SetHerOrder({ officerId, name, plan, deals, me, onDone,
   /** False inside the Credit band, which brings its own card and has the width
     * to show every open file without a scroller inside a scroller. */
   framed?: boolean
+  /** Her earlier days, so a deal can say how many of them carried it. Nobody
+    * types "moved 3 times" - see movedCount() in lib/the-credit-day.ts. */
+  history?: any[]
+  /** The live urgent asks, by deal id. Shown here, SET on the deal itself -
+    * marking one requires a reason, and a reason does not fit on a flag.
+    * See lib/a-slot-each.ts. */
+  flags?: Record<string, { by: string; why: string }>
 }) {
   const supabase = createSupabaseBrowser()
+  const [marks, setMarks] = useState<Record<string, Mark>>(trackingOf(plan))
+  // THE SEARCH FABIO ASKED FOR, 3 Dec. There has never been one here: Katie has
+  // 52 open files and the only way to find one was to scroll past the other 51.
+  const [look, setLook] = useState('')
   const existing = orderFrom(plan)
   const [ids, setIds] = useState<string[]>(
     existing?.dealIds?.length ? existing.dealIds : (plan?.deal_ids || []).map(String))
@@ -77,9 +102,25 @@ export default function SetHerOrder({ officerId, name, plan, deals, me, onDone,
     setMoving(null)
   }
 
+  // TICKING A BOX IS ITS OWN WRITE, and it happens the moment it is pressed.
+  // Fabio, 3 Dec: "I like the tick boxes". A tick that waits for Send is a tick
+  // somebody pressed and lost.
+  async function tick(dealId: string) {
+    const was = marks[dealId] === 'done'
+    const patch = markPatch({ ...plan, tracking: marks }, dealId, was ? null : 'done')
+    setMarks(patch.tracking as Record<string, Mark>)
+    const trouble = await checkedWrite(
+      supabase.from('daily_plans').upsert(
+        { officer_id: officerId, plan_date: planDate, deal_ids: ids, ...patch },
+        { onConflict: 'officer_id,plan_date' }),
+      'That tick')
+    if (trouble) { setProblem(trouble); setMarks(marks) }
+  }
+
   const byId = new Map(deals.map(d => [String(d.id), d]))
   const chosen = ids.map(id => byId.get(id)).filter(Boolean) as typeof deals
   const rest = deals.filter(d => !ids.includes(String(d.id)))
+  const found = look.trim() ? rest.filter(d => dealMatches(d, look.trim())) : rest
 
   async function send() {
     setBusy(true); setProblem('')
@@ -89,7 +130,7 @@ export default function SetHerOrder({ officerId, name, plan, deals, me, onDone,
     // see lib/checked-write.ts, which is why this is not a bare await.
     const trouble = await checkedWrite(
       supabase.from('daily_plans').upsert(
-        { officer_id: officerId, plan_date: plan?.plan_date || undefined, ...patch },
+        { officer_id: officerId, plan_date: planDate, ...patch },
         { onConflict: 'officer_id,plan_date' }),
       'The order')
     setBusy(false)
@@ -128,13 +169,24 @@ export default function SetHerOrder({ officerId, name, plan, deals, me, onDone,
       {chosen.map((d, i) => (
         <div key={d.id} className="flex items-center gap-2.5 border-b border-line-soft py-1.5
                                    text-[13px] last:border-b-0">
-          <span className="w-[17px] text-[11px] font-bold text-faint">{i + 1}</span>
           <span className="flex flex-none flex-col gap-px">
             <button type="button" className={ARROW}
                     onClick={() => setIds(x => moveBy(x, d.id, -1))}>▲</button>
             <button type="button" className={ARROW}
                     onClick={() => setIds(x => moveBy(x, d.id, 1))}>▼</button>
           </span>
+          {/* THE TICK. Its own question, separate from the order. 3 Dec 2026. */}
+          <button type="button" onClick={() => void tick(String(d.id))}
+                  aria-label={marks[String(d.id)] === 'done' ? 'Not finished after all' : 'Finished'}
+                  className={`grid h-[15px] w-[15px] flex-none place-items-center rounded-[4px]
+                              border ${marks[String(d.id)] === 'done'
+                                ? 'border-done bg-done text-white' : 'border-field bg-card'}`}>
+            {marks[String(d.id)] === 'done' && (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={4}
+                   strokeLinecap="round" strokeLinejoin="round" className="h-2 w-2">
+                <path d="m5 13 4 4L19 7" /></svg>
+            )}
+          </button>
           {/* ONE LINE A ROW, SO FIVE FIT WITHOUT SCROLLING.
               18 Nov 2026. Adding Dinisha gave every row a SECOND move button,
               the pair ate about 240px of a 640px column, and the client name
@@ -142,7 +194,37 @@ export default function SetHerOrder({ officerId, name, plan, deals, me, onDone,
               without having to scroll. Five is a normal day."
               So the moves fold into one menu. A fourth assessor costs the row
               nothing, and the name keeps the width. */}
-          <span className="flex-1 truncate font-semibold" title={d.deal_name}>{d.deal_name}</span>
+          <span className="min-w-0 flex-1">
+            <span className={`block truncate font-semibold ${
+              marks[String(d.id)] === 'done' ? 'text-faint line-through' : ''}`}
+                  title={d.deal_name}>{d.deal_name}</span>
+            {(flags[String(d.id)] || movedCount(history, d.id, planDate) > 0) && (
+              <span className="block text-[10.5px] text-faint">
+                {flags[String(d.id)] && (
+                  <span title={flags[String(d.id)].why}>
+                    asked for by {flags[String(d.id)].by}
+                  </span>
+                )}
+                {movedCount(history, d.id, planDate) > 1 && (
+                  <span className="ml-1 rounded-full border border-line px-1.5 font-bold">
+                    moved {movedCount(history, d.id, planDate)} times
+                  </span>
+                )}
+              </span>
+            )}
+          </span>
+          {/* THE FLAG IS RED AND IT IS A FLAG. It is DRAWN here and SET on the
+              deal, because marking one requires a reason and a reason does not
+              fit on an icon. One slot per broker per day - lib/a-slot-each.ts. */}
+          {flags[String(d.id)] && (
+            <span title={flags[String(d.id)].why}
+                  className="grid h-[18px] w-[18px] flex-none place-items-center rounded-[4px]
+                             bg-chase-bg text-chase">
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5">
+                <path d="M6 3v18" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" fill="none"/>
+                <path d="M6 4.6h12.5l-2.8 3.7 2.8 3.7H6z" fill="currentColor"/></svg>
+            </span>
+          )}
           <span className="text-[11px] text-faint">{d.where}</span>
           {others.length > 0 && (
             <span className="relative flex-none">
@@ -191,7 +273,15 @@ export default function SetHerOrder({ officerId, name, plan, deals, me, onDone,
           <div className="pb-1 text-[10px] font-extrabold uppercase tracking-[0.08em] text-faint">
             Her other open files
           </div>
-          {rest.slice(0, 20).map(d => (
+          {/* 3 Dec 2026. There has never been a search here. Katie has 52 open
+              files and the only way to find one was to scroll past the other
+              51. dealMatches() is the same rule the Deals board searches with,
+              so an underscore in a deal name is still a space. */}
+          <input value={look} onChange={e => setLook(e.target.value)}
+                 placeholder="Find one of hers…"
+                 className="mb-1 w-full rounded-[7px] border border-field bg-card px-2 py-1
+                            text-[11.8px] text-ink" />
+          {found.slice(0, 20).map(d => (
             <button key={d.id} type="button"
                     onClick={() => setIds(x => putOn(x, d.id))}
                     className="flex w-full items-center gap-2 border-b border-line-soft py-1

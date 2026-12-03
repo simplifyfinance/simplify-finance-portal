@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
+import { todayYmd } from '@/lib/periods'
 import { createSupabaseServer } from '@/lib/supabase-server'
 import DealNoAccess from '@/components/DealNoAccess'
 import DealPageClient from './DealPageClient'
@@ -94,5 +95,15 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   // which meant the page could not tell "no tab was asked for" from "Fact Find
   // was asked for" - and the page needs that difference to decide between the
   // tab in the link and the stage the deal is at. See DealPageClient.
-  return <DealPageClient deal={deal as DealWithClient} initialStage={stage} userRole={userRole} />
+  // IS THE PERSON LOOKING A CREDIT ASSESSOR, and what is today in Sydney.
+  // Both only so the deal page can ask her to tick a finished piece of work off
+  // her day - see components/FinishedWithIt.tsx. Nobody else is asked anything,
+  // so for everybody else this is one small query that answers "no".
+  const { data: auth } = await supabase.auth.getUser()
+  const { data: officer } = auth?.user?.id
+    ? await supabase.from('credit_officers').select('id').eq('user_id', auth.user.id).maybeSingle()
+    : { data: null }
+
+  return <DealPageClient deal={deal as DealWithClient} initialStage={stage} userRole={userRole}
+    myOfficerId={(officer as any)?.id || null} serverToday={todayYmd()} />
 }

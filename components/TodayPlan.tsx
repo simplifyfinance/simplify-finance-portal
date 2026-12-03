@@ -11,6 +11,7 @@ import TheOrderCame from '@/components/TheOrderCame'
 import { whoHasIt, holderLabel } from '@/lib/who-has-it'
 import { isFinished, phaseOf, PHASE_LABEL } from '@/lib/deal-phase'
 import { whichToday, type TodayView } from '@/lib/which-today'
+import TheCheckIn from '@/components/TheCheckIn'
 import { creditDay, openWithSuggestion, PRE_TICKED } from '@/lib/the-credit-order'
 import { lodgingThisWeek, theWeeksPriority, weekWords } from '@/lib/the-weeks-priority'
 import { daysWaiting, waitedWords, oldestFirst } from '@/lib/how-long-waiting'
@@ -134,7 +135,7 @@ const clientName = (d: any) =>
 export default function TodayPlan({
   deals, officers, plans, brokerPlans = [], meOfficerId, meName, today,
   seesAll = false, brokerKey = null, brokerNames = {}, greeting = true,
-  readOnly = false, myStuckPushes = [],
+  readOnly = false, myStuckPushes = [], myPlanRow = null, nowIso = '',
 }: {
   deals: any[]
   officers: Officer[]
@@ -157,6 +158,11 @@ export default function TodayPlan({
    * See lib/the-push-leaves-a-mark.ts.
    */
   myStuckPushes?: Array<{ id: string; name: string; at: string; line: string }>
+  /** Her own daily_plans row, raw, for the 3:30 check-in. Null for anybody who
+    * is not a credit assessor - they are never asked. */
+  myPlanRow?: any
+  /** The server's clock. A laptop set wrong must not bring 3:30 on early. */
+  nowIso?: string
   /** Their broker key, when they are a broker. */
   brokerKey?: string | null
   /** key -> proper name. The key is lower case by design and is never shown. */
@@ -794,6 +800,18 @@ export default function TodayPlan({
           <h1 className="text-[22px] font-semibold">Good morning{meName ? ` ${meName.split(' ')[0]}` : ''}</h1>
           <span className={SOFT}>{dayMonth(today)}</span>
         </div>
+      )}
+
+      {/* HALF PAST THREE. Credit only, on her own screen, and only once there
+        * is something to answer for. See components/TheCheckIn.tsx. */}
+      {meOfficerId && myPlanRow && nowIso && (
+        <TheCheckIn
+          officerId={meOfficerId}
+          planDate={today}
+          plan={myPlanRow}
+          deals={deals}
+          now={nowIso}
+        />
       )}
 
       {/* WHY TODAY IS QUIET, said once, where the chasing used to be. */}

@@ -36,7 +36,8 @@ export default async function ReviewsPage() {
 
   const [{ data: brokerRows }, { data: settings }] = await Promise.all([
     supabase.from('brokers').select('broker_key, name'),
-    supabase.from('settings').select('review_charities').eq('id', 'singleton').maybeSingle(),
+    supabase.from('settings')
+      .select('review_charities, review_links').eq('id', 'singleton').maybeSingle(),
   ])
 
   const brokerNames: Record<string, string> = {}
@@ -58,6 +59,7 @@ export default async function ReviewsPage() {
       why={String((error as any)?.message || (truncated ? 'the list came back short' : ''))}
       brokerNames={brokerNames}
       charities={charitiesFrom(settings)}
+      settings={settings || null}
     />
   )
 }

@@ -21,6 +21,7 @@
 // it and nothing to get wrong. See app/review/[token]/page.tsx.
 import { emailShell, shellButton, FONT } from './email-shell'
 import { type Brand, DEFAULT_BRAND } from './brand'
+import { CHARITY_FALLBACK, type Charity } from './review-for-good'
 
 const esc = (s: any) => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -36,8 +37,20 @@ export function reviewRequestEmail(args: {
   brokerName: string
   link: string
   brand?: Brand
+  /** THE TWO CAUSES, NAMED AND LINKED, IN THE EMAIL ITSELF.
+    *
+    * 3 Dec 2026. Fabio: "nowhere in the emails to the client is there a link
+    * for them to have more info on the charity."
+    *
+    * He is right and it was only ever on the page they land on. Somebody
+    * deciding whether this is worth two minutes decides it in the inbox, not
+    * after they have clicked - so the charities are named here, with a way to
+    * read about each, before anything is asked of them. */
+  charities?: Charity[]
 }): { subject: string; html: string } {
   const brand = args.brand || DEFAULT_BRAND
+  const causes = (args.charities && args.charities.length ? args.charities : CHARITY_FALLBACK)
+    .filter(c => c.name)
   const first = String(args.firstName || '').trim().split(/\s+/)[0]
 
   const inner = `
@@ -45,6 +58,13 @@ export function reviewRequestEmail(args: {
 ${P(first ? `Hi ${esc(first)},` : 'Hi,')}
 ${P(`<strong style="color:#17140F;">Tell us how we did and we&rsquo;ll donate $25 to a children&rsquo;s charity of your choice.</strong>`)}
 ${P('We call it Review for Good. Your review helps the next family discover our services, and in return, we donate $25 to help support children in hospital. A small review can make a big difference.')}
+${causes.length ? `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 13px">
+  <tr><td bgcolor="#F7F4EF" style="background-color:#F7F4EF;border-radius:10px;padding:13px 15px;">
+    <p style="margin:0 0 7px;font-family:${FONT};font-size:12px;font-weight:bold;letter-spacing:1px;color:#6F6A62;"><span style="color:#6F6A62;">YOU CHOOSE WHERE IT GOES</span></p>
+    ${causes.map(c => `<p style="margin:0 0 6px;font-family:${FONT};font-size:14.5px;line-height:1.55;color:#3a3a38;"><span style="color:#3a3a38;"><strong style="color:#17140F;">${esc(c.name)}</strong>${c.line ? ` &mdash; ${esc(c.line)}` : ''}${c.learnUrl ? ` <a href="${esc(c.learnUrl)}" style="color:${brand.accentColor};text-decoration:underline;">Read about them</a>` : ''}</span></p>`).join('')}
+  </td></tr>
+</table>` : ''}
 ${P('It takes about 2 minutes. And to be clear, we donate on your behalf &mdash; it does not cost you anything.')}
 ${shellButton(args.link, 'Leave your review', brand.accentColor)}
 ${P(`${esc(args.brokerName || brand.name)}<br>${esc(brand.name)}`, 'font-size:14px;color:#6f6f6a;')}`

@@ -6,6 +6,7 @@ import SetHerOrder from '@/components/SetHerOrder'
 import { seenState } from '@/lib/the-order-from-above'
 import { creditMorning, othersFor, type CreditPerson } from '@/lib/the-credit-morning'
 import { OFFICE } from '@/lib/same-date-everywhere'
+import { bandState, dayLabel } from '@/lib/the-credit-day'
 
 // THE CREDIT QUEUE, OUT OF THE RAIL AND ON THE PAGE.
 //
@@ -33,9 +34,28 @@ import { OFFICE } from '@/lib/same-date-everywhere'
 const KEY = 'text-[10px] font-extrabold tracking-[0.13em] uppercase text-[#9A948C]'
 const DIM = 'text-[11px] text-[#9A948C]'
 
-export default function CreditBand({ team, me }: {
-  team: Array<CreditPerson & { plan?: any; openDeals?: any[]; onLeave?: boolean }>
+// ---------------------------------------------------------------------------
+// ONE BAND EACH, THREE DAYS ACROSS - 3 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// Fabio: "I want Dinisha Mel and Katie to be horizontal one after the other as
+// we would like the ability of viewing and allocating their next 3 days (today
+// tomorrow and day after, excluding weekend)".
+//
+// Three people beside each other with three days each is nine columns and
+// nobody reads it. One person a band, three days across, is three glances down
+// the page - and a day column is wide enough for a name.
+export default function CreditBand({ team, me, days, plansByDay, history = {} }: {
+  team: Array<CreditPerson & { plan?: any; yesterdayPlan?: any; openDeals?: any[]
+                               onLeave?: boolean
+                               flags?: Record<string, { by: string; why: string }> }>
   me: { id?: any; name?: any }
+  /** Today and the next two working days, from the server. See threeDays(). */
+  days: string[]
+  /** officerId -> plan_date -> her row for that day. */
+  plansByDay: Record<string, Record<string, any>>
+  /** officerId -> her earlier rows, for "moved 3 times". */
+  history?: Record<string, any[]>
 }) {
   const s = creditMorning(team)
   const now = new Date()
@@ -114,63 +134,89 @@ export default function CreditBand({ team, me }: {
         </div>
       </div>
 
-      {/* ONE COLUMN EACH. */}
-      <div className="flex gap-3 items-start flex-wrap lg:flex-nowrap mb-3">
-        {team.map(t => {
-          const st = seenState(t.plan, now)
-          return (
-            <div key={t.id}
-              className="flex-1 min-w-[360px] bg-card border border-card-line rounded-xl px-4 py-3.5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[15px] font-bold">{t.name}</span>
-                {/* AWAY, NOT GONE. Her queue can be stacked and waiting; she
-                    is not being asked for a plan this morning, and the round
-                    robin is not sending her anything. */}
-                {t.onLeave ? (
-                  <span className="rounded-full border border-line bg-page text-muted
-                                   px-2 py-px text-[10.5px] font-bold">
-                    On leave
-                  </span>
-                ) : t.informedAt ? (
-                  <span className="rounded-full border border-done-edge bg-done-bg text-done
-                                   px-2 py-px text-[10.5px] font-bold">
-                    Sent {new Date(t.informedAt).toLocaleTimeString('en-AU',
-                      { timeZone: OFFICE, hour: 'numeric', minute: '2-digit' })}
-                  </span>
-                ) : (
-                  <span className="rounded-full border border-chase-edge bg-chase-bg text-chase
-                                   px-2 py-px text-[10.5px] font-bold">
-                    Nothing yet
-                  </span>
-                )}
-                {!st.none && (
-                  <span className={`rounded-full border px-2 py-px text-[10.5px] font-bold ${st.seen
-                    ? 'border-done-edge bg-done-bg text-done'
-                    : 'border-info-edge bg-info-bg text-brand-ink'}`}>
-                    {st.words}
-                  </span>
-                )}
-              </div>
-              <div className="text-[12px] text-muted mt-1 mb-1">
-                <b className="text-ink">{t.todayCount ?? 0}</b> on today &middot;{' '}
+      {/* ONE BAND EACH, THREE DAYS ACROSS. */}
+      {team.map(t => {
+        const st = seenState(t.plan, now)
+        const mine = plansByDay[t.id] || {}
+        const band = bandState(mine[days[0]], t.yesterdayPlan)
+        return (
+          <div key={t.id} className="mb-3 rounded-xl border border-card-line bg-card px-4 py-3.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[15px] font-bold">{t.name}</span>
+              {/* AWAY, NOT GONE. Her queue can be stacked and waiting; she is
+                  not being asked for a plan this morning, and nothing is
+                  counted against her. */}
+              {t.onLeave ? (
+                <span className="rounded-full border border-line bg-page px-2 py-px
+                                 text-[10.5px] font-bold text-muted">On leave</span>
+              ) : band.setTheirDay ? (
+                <span className="rounded-full border border-done-edge bg-done-bg px-2 py-px
+                                 text-[10.5px] font-bold text-done">
+                  {t.informedAt
+                    ? `Set her day ${new Date(t.informedAt).toLocaleTimeString('en-AU',
+                        { timeZone: OFFICE, hour: 'numeric', minute: '2-digit' })}`
+                    : 'Day set'}
+                </span>
+              ) : (
+                <span className="rounded-full border border-chase-edge bg-chase-bg px-2 py-px
+                                 text-[10.5px] font-bold text-chase">Has not set her day</span>
+              )}
+              {/* THE FACT THAT IS INVISIBLE TODAY. Nobody has to chase for it;
+                  it is on the screen management already opens. */}
+              {!t.onLeave && (band.closedOff ? (
+                <span className="rounded-full border border-done-edge bg-done-bg px-2 py-px
+                                 text-[10.5px] font-bold text-done">Closed off yesterday</span>
+              ) : band.leftOpen > 0 ? (
+                <span className="rounded-full border border-chase-edge bg-chase-bg px-2 py-px
+                                 text-[10.5px] font-bold text-chase">
+                  {band.leftOpen} left open yesterday
+                </span>
+              ) : null)}
+              {!st.none && (
+                <span className={`rounded-full border px-2 py-px text-[10.5px] font-bold ${st.seen
+                  ? 'border-done-edge bg-done-bg text-done'
+                  : 'border-info-edge bg-info-bg text-brand-ink'}`}>{st.words}</span>
+              )}
+              <span className="ml-auto text-[11.8px] text-muted">
+                <b className="text-ink">{band.onToday}</b> on today &middot;{' '}
                 <b className="text-ink">{t.yesterdayCount ?? 0}</b> done yesterday &middot;{' '}
                 <b className="text-ink">{t.open ?? 0}</b> files open
-              </div>
-
-              <SetHerOrder
-                officerId={t.id}
-                name={t.name}
-                plan={t.plan}
-                deals={t.openDeals || []}
-                me={me}
-                others={othersFor(team, t.id)}
-                framed={false}
-                onDone={() => window.location.reload()}
-              />
+              </span>
             </div>
-          )
-        })}
-      </div>
+
+            <div className="mt-2.5 grid gap-2.5 lg:grid-cols-3">
+              {days.map((d, i) => (
+                <div key={d}
+                     className={`rounded-xl border px-3 py-2.5 ${i === 0
+                       ? 'border-info-edge bg-info-bg' : 'border-line bg-card'}`}>
+                  <div className="mb-1 flex items-baseline gap-2">
+                    <span className={`text-[9.5px] font-extrabold uppercase tracking-[0.09em] ${
+                      i === 0 ? 'text-brand-ink' : 'text-muted'}`}>
+                      {dayLabel(d, days[0])}
+                    </span>
+                    <span className="ml-auto text-[10.5px] text-faint">
+                      {(mine[d]?.deal_ids || []).length || ''}
+                    </span>
+                  </div>
+                  <SetHerOrder
+                    officerId={t.id}
+                    name={t.name}
+                    planDate={d}
+                    plan={mine[d] || null}
+                    deals={t.openDeals || []}
+                    me={me}
+                    others={othersFor(team, t.id)}
+                    framed={false}
+                    history={history[t.id] || []}
+                    flags={t.flags || {}}
+                    onDone={() => router.refresh()}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      })}
     </>
   )
 }

@@ -110,6 +110,10 @@ export default function SettingsPage() {
   const [brokers, setBrokers] = useState<BrokerRow[]>(defaultBrokers)
   const [wealthDeskLink, setWealthDeskLink] = useState('')
   const [newDealNotificationUserId, setNewDealNotificationUserId] = useState('')
+  // WHO HEARS ABOUT A CREDIT DAY. 3 Dec 2026 - the 10:30 "has not set her day"
+  // email and the 4pm summary. A setting rather than two names in a cron,
+  // because people change jobs and a name in code is a name nobody finds.
+  const [creditDayWatchers, setCreditDayWatchers] = useState<string[]>([])
   const [stageMoveNotificationUserId, setStageMoveNotificationUserId] = useState('')
   const [complianceIssuedNotificationUserId, setComplianceIssuedNotificationUserId] = useState('')
   const [complianceIssuedBackupUserId, setComplianceIssuedBackupUserId] = useState('')
@@ -260,6 +264,7 @@ export default function SettingsPage() {
         if (data.brands?.length) setBrands(data.brands)
         if (data.brokers?.length) setBrokers(data.brokers)
         if (data.wealth_desk_link) setWealthDeskLink(data.wealth_desk_link)
+        if (Array.isArray(data.credit_day_watchers)) setCreditDayWatchers(data.credit_day_watchers.map(String))
         if (data.new_deal_notification_user_id) setNewDealNotificationUserId(data.new_deal_notification_user_id)
         if (data.stage_move_notification_user_id) setStageMoveNotificationUserId(data.stage_move_notification_user_id)
         if (data.compliance_issued_notification_user_id) setComplianceIssuedNotificationUserId(data.compliance_issued_notification_user_id)
@@ -367,6 +372,7 @@ export default function SettingsPage() {
       brands,
       wealth_desk_link: link,
       new_deal_notification_user_id: newDealNotificationUserId || null,
+      credit_day_watchers: creditDayWatchers,
       stage_move_notification_user_id: stageMoveNotificationUserId || null,
       compliance_issued_notification_user_id: complianceIssuedNotificationUserId || null,
       compliance_issued_backup_user_id: complianceIssuedBackupUserId || null,
@@ -398,7 +404,7 @@ export default function SettingsPage() {
     // everything else and say plainly which part did not go.
     const DEFERRED = ['docs_file_notification_user_id', 'docs_request_notification_user_id', 'docs_delay_minutes',
       'compliance_issued_notification_user_id', 'compliance_issued_backup_user_id', 'compliance_daily_cap',
-      'review_counter_public', 'review_charities', 'review_links']
+      'review_counter_public', 'review_charities', 'review_links', 'credit_day_watchers']
     const missing = error ? DEFERRED.filter(c => (error!.message || '').includes(c)) : []
     if (missing.length) {
       const rest: any = { ...patch }
@@ -414,10 +420,25 @@ export default function SettingsPage() {
           compliance_issued_notification_user_id: 'docs/compliance-pack-recipient.sql',
           compliance_issued_backup_user_id: 'docs/compliance-allocation.sql',
           compliance_daily_cap: 'docs/compliance-allocation.sql',
+          review_counter_public: 'docs/review-for-good.sql',
+          review_charities: 'docs/review-for-good.sql',
+          review_links: 'docs/review-for-good.sql',
+          credit_day_watchers: 'docs/a-credit-day-is-closed.sql',
         }
         const files = [...new Set(missing.map(c => FILE_FOR[c]).filter(Boolean))]
+        // A SENTENCE WITH A HOLE IN IT IS WORSE THAN NO SENTENCE.
+        //
+        // 3 Dec 2026. Four columns had been added to DEFERRED above and never
+        // added here, so the alert read "Run , then set that part again" - an
+        // empty gap where the filename belongs, on the one screen whose whole
+        // job is to tell somebody what to do next. Fabio read it twice.
+        //
+        // The gap is filled above, and the fallback below means the next column
+        // somebody forgets still produces a sentence rather than a hole.
         alert('Everything else was saved. The database is missing ' + missing.join(' and ')
-          + '. Run ' + files.join(' and ') + ', then set that part again.')
+          + (files.length
+              ? '. Run ' + files.join(' and ') + ', then set that part again.'
+              : '. Run the migration that adds it, then set that part again.'))
         setSaved(true)
         setTimeout(() => setSaved(false), 3000)
         return
@@ -674,6 +695,27 @@ export default function SettingsPage() {
               {userProfiles.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
             </select>
           </div>
+          {/* THE CREDIT DAY. 3 Dec 2026. Two emails, one list of people: the
+              10:30 nudge when somebody has not set a day, and the 4pm summary
+              of how the day went. Nobody ticked means nobody is copied - the
+              assessor still gets her own nudge. */}
+          <div>
+            <label className="text-[11px] font-semibold text-faint block mb-1">The credit day — who is copied at 10:30 and at 4pm</label>
+            <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-lg border border-line px-3 py-2.5">
+              {userProfiles.map(p => (
+                <label key={p.id} className="flex items-center gap-2 text-[12.8px] text-ink cursor-pointer">
+                  <input type="checkbox" checked={creditDayWatchers.includes(String(p.id))}
+                    onChange={e => setCreditDayWatchers(x => e.target.checked
+                      ? [...x, String(p.id)] : x.filter(i => i !== String(p.id)))} />
+                  {p.full_name}
+                </label>
+              ))}
+            </div>
+            <p className="text-[11px] text-faint mt-1">
+              Nobody ticked means nobody is copied, and the 4pm summary is not sent at all. The
+              assessor always gets her own 10:30 email either way.
+            </p>
+          </div>
           <div>
             <label className="text-[11px] font-semibold text-faint block mb-1">When a deal moves stage — who is asked to move the SalesTrekker card</label>
             <select className="w-full text-[13px] border border-line rounded-lg px-3 py-2 text-ink focus:outline-none focus:border-brand" aria-label="When a deal moves stage — who is asked to move the SalesTrekker card" value={stageMoveNotificationUserId} onChange={(e) => setStageMoveNotificationUserId(e.target.value)}>
@@ -909,6 +951,16 @@ export default function SettingsPage() {
                     <input value={one.productreview || ''} placeholder="ProductReview write-review link"
                       className="w-full rounded-lg border border-field px-3 py-2 text-[12.8px] bg-card text-ink"
                       onChange={e => set('productreview', e.target.value)} />
+                    {/* WHERE YOU GO TO REPLY, which is not where a client goes
+                        to write. The write links open a review box; replying
+                        happens in the business dashboard, behind our own login.
+                        Blank falls back to that dashboard's front door. */}
+                    <input value={one.googleReplies || ''} placeholder="Where you reply on Google (optional)"
+                      className="w-full rounded-lg border border-field px-3 py-2 text-[12.8px] bg-card text-ink"
+                      onChange={e => set('googleReplies', e.target.value)} />
+                    <input value={one.productreviewReplies || ''} placeholder="Where you reply on ProductReview (optional)"
+                      className="w-full rounded-lg border border-field px-3 py-2 text-[12.8px] bg-card text-ink"
+                      onChange={e => set('productreviewReplies', e.target.value)} />
                   </div>
                 </div>
               )
@@ -917,9 +969,10 @@ export default function SettingsPage() {
                 here simply does not show that button on the thank-you screen,
                 rather than sending a client to a dead page. */}
             <p className="text-[11.5px] text-faint">
-              A brand with no link here shows no button for it. Google first, always &mdash; it
-              is the one that brings you clients. ProductReview is the door for the half with no
-              Gmail.
+              The first two are where a client goes to write. A brand with no link there shows no
+              button for it. The second two are where <b>you</b> go to answer a review &mdash;
+              leave them blank and &ldquo;Reply on Google&rdquo; opens the dashboard front door
+              instead of your own listing.
             </p>
           </div>
         </div>

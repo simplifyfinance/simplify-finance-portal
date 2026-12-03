@@ -6,7 +6,7 @@ import { emailGoesTo, isTestDeal, testSubject } from '@/lib/test-deal'
 import { resolveBrand } from '@/lib/brand'
 import { reviewRequestEmail } from '@/lib/review-request-email'
 import { signReview, reviewUrl } from '@/lib/review-link'
-import { reviewRecipientsOf, stageOf, type ReviewStage } from '@/lib/review-for-good'
+import { reviewRecipientsOf, stageOf, charitiesFrom, type ReviewStage } from '@/lib/review-for-good'
 import { OFFICE } from '@/lib/same-date-everywhere'
 
 // THE BUTTON ON THE DEAL.
@@ -68,6 +68,11 @@ export async function POST(req: NextRequest) {
   const brokerName = String((brokerRow as any)?.name || '').trim()
 
   const brand = await resolveBrand(d.brand_id || null)
+  // THE CAUSES GO IN THE EMAIL, not only on the page they land on. Somebody
+  // decides whether this is worth two minutes while they are still in the inbox.
+  const { data: settingsRow } = await supabase.from('settings')
+    .select('review_charities').eq('id', 'singleton').maybeSingle()
+  const causes = charitiesFrom(settingsRow)
   const sentOn = new Intl.DateTimeFormat('en-CA', { timeZone: OFFICE }).format(new Date())
 
   // What is already on this deal, so the same person is not asked twice for the
@@ -118,7 +123,7 @@ export async function POST(req: NextRequest) {
     })
 
     const { subject, html } = reviewRequestEmail({
-      firstName: who.firstName, brokerName, link: reviewUrl(token), brand,
+      firstName: who.firstName, brokerName, link: reviewUrl(token), brand, charities: causes,
     })
 
     // A TEST DEAL NEVER EMAILS THE CLIENT - it comes to whoever pressed the

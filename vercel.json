@@ -15,6 +15,14 @@
     {
       "path": "/api/donation-run",
       "schedule": "0 23 1 * *"
+    },
+    {
+      "path": "/api/credit-day?at=morning",
+      "schedule": "30 23 * * *"
+    },
+    {
+      "path": "/api/credit-day?at=end",
+      "schedule": "0 5 * * *"
     }
   ]
 }

@@ -280,7 +280,11 @@ export function money(cents: number): string {
 // WHAT EACH BROKER IS GETTING
 // ---------------------------------------------------------------------------
 
-export type BrokerRate = { brokerKey: string; asked: number; reviewed: number; rate: number }
+export type BrokerRate = {
+  brokerKey: string; brand: string
+  asked: number; reviewed: number; rate: number
+  stars: number; cents: number
+}
 
 /**
  * COUNTED BY PERSON, NOT BY ASK.
@@ -290,25 +294,100 @@ export type BrokerRate = { brokerKey: string; asked: number; reviewed: number; r
  * was explicit that a second ask must not drag the number down.
  */
 export function brokerRates(rows: ReviewRow[]): BrokerRate[] {
-  const byBroker = new Map<string, { asked: Set<string>; reviewed: Set<string> }>()
+  type Bucket = {
+    asked: Set<string>; reviewed: Set<string>
+    brand: string; stars: number[]; cents: number
+  }
+  const byBroker = new Map<string, Bucket>()
   for (const r of rows || []) {
     const k = txt(r.broker_key)
     if (!k) continue
     const who = txt(r.applicant_email).toLowerCase()
     if (!who) continue
-    const at = byBroker.get(k) || { asked: new Set<string>(), reviewed: new Set<string>() }
+    const at = byBroker.get(k)
+      || { asked: new Set<string>(), reviewed: new Set<string>(), brand: '', stars: [], cents: 0 }
     at.asked.add(who)
-    if (r.reviewed_at) at.reviewed.add(who)
+    if (!at.brand) at.brand = txt(r.brand)
+    if (r.reviewed_at) {
+      at.reviewed.add(who)
+      // RAISED COUNTS EVERY ASK, the rate counts every person. The money is per
+      // review and the rate is per client - see the note at the top of this file.
+      at.cents += centsOf(r)
+      const n = Number(r.stars)
+      if (n >= 1 && n <= 5) at.stars.push(n)
+    }
     byBroker.set(k, at)
   }
   return [...byBroker.entries()]
     .map(([brokerKey, v]) => ({
       brokerKey,
+      brand: v.brand,
       asked: v.asked.size,
       reviewed: v.reviewed.size,
       rate: v.asked.size ? Math.round((v.reviewed.size / v.asked.size) * 100) : 0,
+      stars: v.stars.length
+        ? Math.round((v.stars.reduce((a, b) => a + b, 0) / v.stars.length) * 10) / 10 : 0,
+      cents: v.cents,
     }))
     .sort((a, b) => b.reviewed - a.reviewed || b.rate - a.rate)
+}
+
+// ---------------------------------------------------------------------------
+// THE FOUR NUMBERS AT THE TOP
+// ---------------------------------------------------------------------------
+
+export type Headline = {
+  asked: number          // people
+  reviewed: number       // people
+  rate: number
+  stars: number
+  posted: number
+  google: number
+  productreview: number
+  donatedCents: number
+  owedCents: number
+  owedPeople: number
+}
+
+export function headline(rows: ReviewRow[]): Headline {
+  const list = rows || []
+  const asked = new Set<string>()
+  const answered = new Set<string>()
+  const stars: number[] = []
+  let google = 0, productreview = 0, donated = 0, owedCents = 0, owedPeople = 0
+  for (const r of list) {
+    const who = txt(r.applicant_email).toLowerCase()
+    if (who) asked.add(who)
+    if (!r.reviewed_at) continue
+    if (who) answered.add(who)
+    const n = Number(r.stars)
+    if (n >= 1 && n <= 5) stars.push(n)
+    if (r.posted_to === 'google') google += 1
+    if (r.posted_to === 'productreview') productreview += 1
+    if (r.donated_at) donated += centsOf(r)
+    else { owedCents += centsOf(r); owedPeople += 1 }
+  }
+  return {
+    asked: asked.size,
+    reviewed: answered.size,
+    rate: asked.size ? Math.round((answered.size / asked.size) * 100) : 0,
+    stars: stars.length
+      ? Math.round((stars.reduce((a, b) => a + b, 0) / stars.length) * 10) / 10 : 0,
+    posted: google + productreview,
+    google, productreview,
+    donatedCents: donated,
+    owedCents, owedPeople,
+  }
+}
+
+/** The names on your clipboard for the transfer reference, grouped by cause. */
+export function namesForTransfer(rows: ReviewRow[], settings: any): string {
+  const t = owed(rows)
+  return t.byCharity.map(c => {
+    const who = t.rows.filter(r => txt(r.charity || 'unallocated') === c.charity)
+      .map(r => txt(r.applicant_name)).filter(Boolean)
+    return `${charityName(settings, c.charity)} — ${money(c.cents)}\n${who.join(', ')}`
+  }).join('\n\n')
 }
 
 // ---------------------------------------------------------------------------
@@ -347,7 +426,26 @@ export function charitiesFrom(settings: any): Charity[] {
 export const charityName = (settings: any, key: any): string =>
   charitiesFrom(settings).find(c => c.key === txt(key))?.name || txt(key)
 
-export type ReviewLinks = { google: string; productreview: string }
+export type ReviewLinks = {
+  google: string
+  productreview: string
+  /** WHERE YOU GO TO REPLY, which is not where a client goes to write.
+    *
+    * 3 Dec 2026. The write links send a client to a review box. Replying
+    * happens in the business dashboard, behind a login that is ours - a
+    * different address entirely, and the reason a single link could not do
+    * both. Blank falls back to the dashboard's front door, which still beats
+    * hunting for it. */
+  googleReplies: string
+  productreviewReplies: string
+}
+
+/** Google Business Profile, and ProductReview's own business dashboard. Used
+ *  when a brand has not been given its own, which is most of the time. */
+export const REPLY_FALLBACK = {
+  google: 'https://business.google.com/reviews',
+  productreview: 'https://www.productreview.com.au/business',
+}
 
 /** Per brand, because Navigate has its own Google listing and its own
  *  ProductReview page. A brand with nothing set gets empty strings, and the
@@ -355,7 +453,34 @@ export type ReviewLinks = { google: string; productreview: string }
 export function linksFor(settings: any, brand: any): ReviewLinks {
   const all = settings?.review_links || {}
   const one = all?.[txt(brand).toLowerCase()] || {}
-  return { google: txt(one?.google), productreview: txt(one?.productreview) }
+  return {
+    google: txt(one?.google),
+    productreview: txt(one?.productreview),
+    googleReplies: txt(one?.googleReplies) || REPLY_FALLBACK.google,
+    productreviewReplies: txt(one?.productreviewReplies) || REPLY_FALLBACK.productreview,
+  }
+}
+
+/**
+ * ONE CLICK FROM A REVIEW TO THE PLACE YOU ANSWER IT.
+ *
+ * 3 Dec 2026. Fabio asked whether we can reply to a review. Publicly, not from
+ * in here - that needs Google Business Profile API access, OAuth onto the
+ * account and a verified listing, which is a project rather than a feature. So
+ * this is the cheap half: the review says where it was posted, and this turns
+ * that into a link straight to the dashboard where it can be answered.
+ *
+ * A REVIEW NOBODY POSTED HAS NOWHERE TO REPLY. Three stars and under are never
+ * asked to post anywhere, so they return null - and the screen offers a phone
+ * call instead, which is the right answer for one of those anyway.
+ */
+export function replyLink(settings: any, row: ReviewRow): { url: string; where: string } | null {
+  const posted = txt(row?.posted_to)
+  if (posted !== 'google' && posted !== 'productreview') return null
+  const links = linksFor(settings, row?.brand)
+  return posted === 'google'
+    ? { url: links.googleReplies, where: 'Google' }
+    : { url: links.productreviewReplies, where: 'ProductReview' }
 }
 
 // ---------------------------------------------------------------------------

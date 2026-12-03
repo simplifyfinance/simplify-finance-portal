@@ -1,4 +1,6 @@
 import { everyRow } from '@/lib/the-whole-book'
+import { threeDays } from '@/lib/the-credit-day'
+import { askOn } from '@/lib/a-slot-each'
 import { createSupabaseServer } from '@/lib/supabase-server'
 import { realDealsOnly, REAL_DEALS_OR } from '@/lib/test-deal'
 import { LIGHT_SELECT, HEAVY_SELECT, whoNeedsTheDetail, withTheDetail }
@@ -240,6 +242,11 @@ export default async function Dashboard(
   // would have been filed against yesterday's date. Same fault as
   // lib/rate-notice.ts on 9 Oct. See todayYmd() in lib/periods.ts.
   const today = todayYmd()
+  // Today and the next two working days. Weekends are not days - on a Thursday
+  // the third column is Monday. See threeDays() in lib/the-credit-day.ts.
+  const days = threeDays(today)
+  const fourteenDaysBack = new Date(Date.parse(today + 'T00:00:00Z') - 14 * 86400000)
+    .toISOString().slice(0, 10)
   const [{ data: officerRows }, { data: planRows }] = await Promise.all([
     // AWAY IS NOT GONE.
     //
@@ -254,18 +261,51 @@ export default async function Dashboard(
     // round, where a permission was read as a job.
     supabase.from('credit_officers').select('id, name, active, on_leave')
       .or('active.eq.true,on_leave.eq.true').order('name'),
-    supabase.from('daily_plans').select('officer_id, broker_key, plan_date, deal_ids, confirmed_at, notes, on_it_now, yesterday_ok_at, informed_at, yesterday_added, yesterday_removed, order_from, seen_at').eq('plan_date', today),
+    // THREE DAYS, AND THE FORTNIGHT BEHIND THEM.
+    //
+    // 3 Dec 2026. The screen now shows today and the next two working days, and
+    // a deal says how many earlier days carried it without being ticked off -
+    // which is read off these same rows rather than stored. Fourteen days is
+    // enough for that number and small enough to be one query.
+    supabase.from('daily_plans')
+      .select('officer_id, broker_key, plan_date, deal_ids, confirmed_at, notes, on_it_now, '
+        + 'yesterday_ok_at, informed_at, yesterday_added, yesterday_removed, order_from, seen_at, '
+        + 'tracking, tracked_at')
+      .gte('plan_date', fourteenDaysBack).lte('plan_date', days[2]),
   ])
   const officers = (officerRows || []).map((o: any) => ({
     id: o.id, name: o.name, onLeave: !o.active && !!o.on_leave,
   }))
-  const byOfficer = new Map((planRows || []).map((p: any) => [p.officer_id, p]))
+  // Today's row per officer, which is what everything that existed before this
+  // still reads.
+  const forToday = (planRows || []).filter((p: any) => p.plan_date === today)
+  const byOfficer = new Map(forToday.map((p: any) => [p.officer_id, p]))
+  // AND THE THREE DAYS, plus the fortnight behind them.
+  const plansByDay: Record<string, Record<string, any>> = {}
+  const planHistory: Record<string, any[]> = {}
+  const yesterdayPlans = new Map<string, any>()
+  for (const p of (planRows || []) as any[]) {
+    if (!p.officer_id) continue
+    const who = String(p.officer_id)
+    if (days.includes(p.plan_date)) {
+      plansByDay[who] = plansByDay[who] || {}
+      plansByDay[who][p.plan_date] = p
+    }
+    if (p.plan_date < today) {
+      ;(planHistory[who] = planHistory[who] || []).push(p)
+      const at = yesterdayPlans.get(who)
+      if (!at || String(at.plan_date) < String(p.plan_date)) yesterdayPlans.set(who, p)
+    }
+  }
   // One row per assessor whether they have a plan or not - the board is about
   // who HAS NOT, so somebody with no row has to appear on it.
   // AND THE BROKERS' OWN PLANS, which live in the same table keyed by broker
   // rather than by officer - see docs/brokers-plan-their-day.sql. Added 23 Oct
   // 2026, when Fabio opened his own Today page and found it empty.
-  const brokerPlans = (planRows || [])
+  // TODAY'S ONLY. The query reads a fortnight now, for the credit bands; a
+  // broker's Monday is still one day, and handing this the whole fortnight
+  // would have put every past plan on his screen at once.
+  const brokerPlans = forToday
     .filter((p: any) => p.broker_key)
     .map((p: any) => ({
       brokerKey: String(p.broker_key),
@@ -316,6 +356,18 @@ export default async function Dashboard(
         ? (row.yesterday_added as any[]).length : 0,
       todayCount: Array.isArray(row?.deal_ids) ? (row.deal_ids as any[]).length : 0,
       open: openFor(o.id),
+      // HER LAST DAY BEFORE THIS ONE - what "closed off yesterday" and "3 left
+      // open yesterday" are read from. Not literally yesterday: a Monday looks
+      // back at Friday, which is the day she actually last worked.
+      yesterdayPlan: yesterdayPlans.get(String(o.id)) || null,
+      // THE RED FLAGS, DRAWN ON HER ROWS. One slot per broker per day, with a
+      // reason - lib/a-slot-each.ts, which has existed since 27 Oct and has
+      // never been shown anywhere she looks.
+      flags: Object.fromEntries(deals
+        .filter((d: any) => d.assigned_credit_officer === o.id)
+        .map((d: any) => [String(d.id), askOn(d, today)])
+        .filter(([, a]: any) => a)
+        .map(([id, a]: any) => [id, { by: brokerNames[a.by] || a.by, why: a.why }])),
       // MANAGEMENT SETS THE ORDER. 12 Nov 2026 - "the brokers and admin always
       // dictate for Katie and Mel what they want to be done first." Her id and
       // her row so an order can be written; her open files because an order is
@@ -488,6 +540,9 @@ export default async function Dashboard(
         <CreditBand
           team={creditToday}
           me={{ id: user.id, name: profile?.full_name || '' }}
+          days={days}
+          plansByDay={plansByDay}
+          history={planHistory}
         />
         {/* THE SECOND CHAPTER. 17 Nov 2026, Fabio: "the black bar for
           * settlements and all the boxes for settlements under it."
