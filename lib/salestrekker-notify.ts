@@ -804,6 +804,59 @@ export async function notifyNoDaySet(params: {
  * not answer is named too - silence is the thing worth knowing and the thing
  * that is invisible today.
  */
+/**
+ * FRIDAY: GO AND WRITE TO OUR REFERRAL PARTNERS.
+ *
+ * 4 Dec 2026. Nothing in this email reaches a partner. It is the nudge, with
+ * who is overdue on it, and a button to the page where the notes are written.
+ * See lib/the-friday-reminder.ts and components/PartnerNote.tsx.
+ */
+export async function notifyFridayPartners(params: {
+  to: string[]
+  subject: string
+  opening: string
+  rows: Array<{ name: string; lodged: number; settled: number; lastWords: string; late: boolean }>
+}): Promise<SendResult> {
+  const { to, subject, opening, rows } = params
+  if (to.length === 0 || rows.length === 0) return { ok: true } as SendResult
+
+  const line = (r: typeof rows[number]) => {
+    const edge = r.late ? '#C0392B' : '#E8E2D8'
+    const wash = r.late ? '#FDEDEA' : '#F4EDE2'
+    const ink = r.late ? '#C0392B' : '#6F6A62'
+    const did = [r.lodged ? `${r.lodged} lodged` : '', r.settled ? `${r.settled} settled` : '']
+      .filter(Boolean).join(' &middot; ')
+    return `
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 9px">
+      <tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #E8E2D8;border-radius:9px;padding:12px 14px">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td>
+            <p style="font-family:Arial,sans-serif;font-size:14.5px;font-weight:700;margin:0 0 2px"><span style="color:#17140F;">${safeText(r.name)}</span></p>
+            <p style="font-family:Arial,sans-serif;font-size:12.8px;margin:0"><span style="color:#6F6A62;">${did || 'nothing this week'}</span></p>
+          </td>
+          <td align="right" valign="top">
+            <table cellpadding="0" cellspacing="0" border="0" align="right"><tr>
+              <td bgcolor="${wash}" style="background:${wash};border:1px solid ${edge};border-radius:20px;padding:3px 10px">
+                <span style="font-family:Arial,sans-serif;font-size:12px;font-weight:700;color:${ink};">${safeText(r.lastWords)}</span>
+              </td></tr></table>
+          </td>
+        </tr></table>
+      </td></tr></table>`
+  }
+
+  const html = `<p style="font-family:Arial,sans-serif;font-size:14.5px;margin:0 0 6px"><span style="color:#17140F;">Morning,</span></p>
+    <p style="font-family:Arial,sans-serif;font-size:14.5px;line-height:1.6;margin:0 0 14px"><span style="color:#4D4841;">${safeText(opening)} Here is who is waiting to hear from you.</span></p>
+    ${rows.map(line).join('')}
+    <p style="font-family:Arial,sans-serif;font-size:12.5px;line-height:1.6;margin:4px 0 14px"><span style="color:#A79F93;">Red means nobody has written to that partner in over a month. Open Lodged and settled, scroll to A note to a referral partner, pick them, edit the draft, send it from your own mailbox, then press Mark as sent.</span></p>
+    <table cellpadding="0" cellspacing="0" border="0" style="margin:0"><tr>
+      <td bgcolor="#2DBEFF" style="background:#2DBEFF;border-radius:8px;padding:11px 20px">
+        <a href="${siteUrl()}/lodgements" style="color:#08252F;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none">Open Lodged and settled &rarr;</a>
+      </td></tr></table>
+    <p style="font-family:Arial,sans-serif;font-size:12.5px;line-height:1.6;margin:14px 0 0"><span style="color:#A79F93;">Nothing sends by itself. No referral partner ever hears from the portal.</span></p>`
+
+  return sendResendEmail(to.join(', '), subject, html, undefined, undefined, undefined, false)
+}
+
 export async function notifyEndOfCreditDay(params: {
   to: string[]
   subject: string

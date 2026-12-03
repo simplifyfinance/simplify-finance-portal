@@ -114,6 +114,10 @@ export default function SettingsPage() {
   // email and the 4pm summary. A setting rather than two names in a cron,
   // because people change jobs and a name in code is a name nobody finds.
   const [creditDayWatchers, setCreditDayWatchers] = useState<string[]>([])
+  // WHO IS REMINDED ON A FRIDAY to write to our referral partners. 4 Dec 2026,
+  // Fabio: "add somewhere in settign where we can change the person that gets
+  // that email just in case." Nobody ticked means the email does not go.
+  const [partnerNoteWatchers, setPartnerNoteWatchers] = useState<string[]>([])
   const [stageMoveNotificationUserId, setStageMoveNotificationUserId] = useState('')
   const [complianceIssuedNotificationUserId, setComplianceIssuedNotificationUserId] = useState('')
   const [complianceIssuedBackupUserId, setComplianceIssuedBackupUserId] = useState('')
@@ -265,6 +269,7 @@ export default function SettingsPage() {
         if (data.brokers?.length) setBrokers(data.brokers)
         if (data.wealth_desk_link) setWealthDeskLink(data.wealth_desk_link)
         if (Array.isArray(data.credit_day_watchers)) setCreditDayWatchers(data.credit_day_watchers.map(String))
+        if (Array.isArray(data.partner_note_watchers)) setPartnerNoteWatchers(data.partner_note_watchers.map(String))
         if (data.new_deal_notification_user_id) setNewDealNotificationUserId(data.new_deal_notification_user_id)
         if (data.stage_move_notification_user_id) setStageMoveNotificationUserId(data.stage_move_notification_user_id)
         if (data.compliance_issued_notification_user_id) setComplianceIssuedNotificationUserId(data.compliance_issued_notification_user_id)
@@ -373,6 +378,7 @@ export default function SettingsPage() {
       wealth_desk_link: link,
       new_deal_notification_user_id: newDealNotificationUserId || null,
       credit_day_watchers: creditDayWatchers,
+      partner_note_watchers: partnerNoteWatchers,
       stage_move_notification_user_id: stageMoveNotificationUserId || null,
       compliance_issued_notification_user_id: complianceIssuedNotificationUserId || null,
       compliance_issued_backup_user_id: complianceIssuedBackupUserId || null,
@@ -404,7 +410,8 @@ export default function SettingsPage() {
     // everything else and say plainly which part did not go.
     const DEFERRED = ['docs_file_notification_user_id', 'docs_request_notification_user_id', 'docs_delay_minutes',
       'compliance_issued_notification_user_id', 'compliance_issued_backup_user_id', 'compliance_daily_cap',
-      'review_counter_public', 'review_charities', 'review_links', 'credit_day_watchers']
+      'review_counter_public', 'review_charities', 'review_links', 'credit_day_watchers',
+      'partner_note_watchers']
     const missing = error ? DEFERRED.filter(c => (error!.message || '').includes(c)) : []
     if (missing.length) {
       const rest: any = { ...patch }
@@ -424,6 +431,7 @@ export default function SettingsPage() {
           review_charities: 'docs/review-for-good.sql',
           review_links: 'docs/review-for-good.sql',
           credit_day_watchers: 'docs/a-credit-day-is-closed.sql',
+          partner_note_watchers: 'docs/a-friday-note-to-the-partners.sql',
         }
         const files = [...new Set(missing.map(c => FILE_FOR[c]).filter(Boolean))]
         // A SENTENCE WITH A HOLE IN IT IS WORSE THAN NO SENTENCE.
@@ -714,6 +722,27 @@ export default function SettingsPage() {
             <p className="text-[11px] text-faint mt-1">
               Nobody ticked means nobody is copied, and the 4pm summary is not sent at all. The
               assessor always gets her own 10:30 email either way.
+            </p>
+          </div>
+          {/* THE FRIDAY REMINDER. 4 Dec 2026. Nothing is sent to a partner -
+              this is the nudge to go and write to them, with who is overdue on
+              it. See lib/the-friday-reminder.ts. */}
+          <div>
+            <label className="text-[11px] font-semibold text-faint block mb-1">Friday — who is reminded to write to our referral partners</label>
+            <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-lg border border-line px-3 py-2.5">
+              {userProfiles.map(p => (
+                <label key={p.id} className="flex items-center gap-2 text-[12.8px] text-ink cursor-pointer">
+                  <input type="checkbox" checked={partnerNoteWatchers.includes(String(p.id))}
+                    onChange={e => setPartnerNoteWatchers(x => e.target.checked
+                      ? [...x, String(p.id)] : x.filter(i => i !== String(p.id)))} />
+                  {p.full_name}
+                </label>
+              ))}
+            </div>
+            <p className="text-[11px] text-faint mt-1">
+              Friday morning, and only when a partner has something to hear about. Nobody ticked
+              means the email is not sent at all. No referral partner ever hears from the portal —
+              this is the reminder to go and write to them yourself.
             </p>
           </div>
           <div>

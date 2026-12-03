@@ -239,13 +239,23 @@ describe('somebody looking at it sees exactly his page', () => {
     expect(code).toContain('whose.trim().split')
   })
 
-  it('and the button that starts a new deal, inert rather than missing', () => {
+  // THE NEW DEAL CARD IS A LINK, AND IT STAYS ONE.
+  //
+  // 4 Dec 2026, twice in an hour. It used to vanish for the viewer, so I drew
+  // it; then Fabio pressed it while viewing as Justin, nothing happened, and I
+  // took that as "broken" and greyed it out - which turned a live control into
+  // one that looks dead: "ffs this button does work!!"
+  //
+  // It opens /deals?new=1, which opens the new-deal FORM. It creates nothing
+  // and writes nothing, so there was never anything here to guard. The writes
+  // on this page - the week answers and the send - are guarded at the write,
+  // which is where guards belong.
+  it('and the button that starts a new deal is a live link for everybody', () => {
     expect(TODAY, 'it used to disappear for the viewer')
       .not.toContain("{view === 'broker' && !readOnly && (")
-    // It must also LOOK disabled rather than broken - a washed-out blue block
-    // that does nothing reads as a bug: "the new dual card doesn't fucking
-    // work". And it says whose it is on the page, not only on a hover.
-    expect(TODAY).toContain("can start one of their own")
+    expect(TODAY).toContain('href="/deals?new=1"')
+    expect(TODAY, 'a greyed-out link reads as a broken one')
+      .not.toContain('can start one of their own')
   })
 
   // NO SECOND WORDING ANYWHERE. These are the two summaries that replaced the

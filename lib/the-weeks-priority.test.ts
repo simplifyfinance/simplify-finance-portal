@@ -168,3 +168,54 @@ describe('the right-hand column is lodged and waiting on the bank', () => {
     expect(TODAY).toContain('meOfficerId ? waitingOnTheBank(d) : live(d)')
   })
 })
+
+
+// ---------------------------------------------------------------------------
+// THIS WEEK MEANS THIS WEEK - 4 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// Fabio: "ensure this priority box is only showing the that we marked THIS
+// WEEK to lodge."
+//
+// It was showing more than that. tabOf() deliberately folds a deal promised
+// for an EARLIER week that never lodged onto this week's tab, because on the
+// Monday run-through a slipped deal must not fall off the screen - somebody
+// has to chase it. Her priority box is a different question: what did
+// management say is lodging this week.
+describe('only the week we are actually in', () => {
+  const MON = new Date(2026, 11, 1)          // Tuesday 1 Dec 2026
+  const thisWeek = { lodgement_plan: 'week', lodgement_week: '2026-11-30' }
+  const lastWeek = { lodgement_plan: 'week', lodgement_week: '2026-11-23' }
+  const nextWeek = { lodgement_plan: 'week', lodgement_week: '2026-12-07' }
+
+  it('counts a deal marked for this week', () => {
+    expect(lodgingThisWeek(thisWeek, MON)).toBe(true)
+  })
+
+  // THE ONE THAT CHANGED. It used to be true here.
+  it('and not one promised for a week that has already gone', () => {
+    expect(lodgingThisWeek(lastWeek, MON)).toBe(false)
+  })
+
+  it('nor next week', () => {
+    expect(lodgingThisWeek(nextWeek, MON)).toBe(false)
+  })
+
+  it('nor one with no week set at all', () => {
+    expect(lodgingThisWeek({ lodgement_plan: 'later' }, MON)).toBe(false)
+    expect(lodgingThisWeek({}, MON)).toBe(false)
+  })
+
+  // A DEAL THAT LODGED THIS WEEK IS STILL ONE OF THIS WEEK'S. It is what the
+  // week was for, and it leaves the box when the week turns rather than the
+  // moment it lodges - the same answer the run-through's tab gives. This is
+  // tabOf()'s rule and it is deliberately untouched.
+  it('and one that has already lodged this week still counts as this week', () => {
+    expect(lodgingThisWeek({ ...thisWeek, lodged_at: '2026-12-01' }, MON)).toBe(true)
+  })
+
+  // BUT NOT ONE THAT LODGED AGAINST A WEEK THAT HAS GONE.
+  it('while one that lodged against an old week does not', () => {
+    expect(lodgingThisWeek({ ...lastWeek, lodged_at: '2026-11-25' }, MON)).toBe(false)
+  })
+})

@@ -25,7 +25,7 @@
 // her Today page; a deal of Katie's on Mellissa's screen is not her problem
 // and would only make the number wrong.
 
-import { tabOf } from './lodging-when'
+import { tabOf, weeksFromNow } from './lodging-when'
 
 export type WeekRow = {
   id: string
@@ -37,9 +37,29 @@ export type WeekRow = {
   onToday: boolean
 }
 
-/** Is this deal one of the ones we said is lodging this week? */
+/**
+ * IS THIS DEAL ONE OF THE ONES WE MARKED FOR *THIS* WEEK?
+ *
+ * 4 Dec 2026. Fabio: "ensure this priority box is only showing the that we
+ * marked THIS WEEK to lodge."
+ *
+ * It was not. tabOf() answers a different question, on purpose: it is what
+ * fills the run-through's "This week" tab, and there a deal promised for an
+ * EARLIER week that never lodged belongs on this week's tab - somebody has to
+ * chase it, and a slipped deal must not fall off the meeting screen. See the
+ * `n < 0` line in lib/lodging-when.ts.
+ *
+ * Her priority box is a different question again: what did management say is
+ * lodging this week. A deal somebody promised a fortnight ago and did not
+ * deliver is a conversation for the meeting, not a number on Katie's morning.
+ *
+ * SO IT IS tabOf() PLUS ONE TEST, never a second copy of the rule: everything
+ * tabOf already refuses - lodged, settled, lost, no week set, a week further
+ * out - is still refused, and then the week has to be the one we are in.
+ */
 export function lodgingThisWeek(deal: any, now: Date = new Date()): boolean {
-  return tabOf(deal, now) === 'this_week'
+  if (tabOf(deal, now) !== 'this_week') return false
+  return weeksFromNow(deal?.lodgement_week, now) === 0
 }
 
 /**

@@ -1305,35 +1305,29 @@ export default function TodayPlan({
           {/* START SOMETHING. 12 Nov 2026, Fabio: the New deal card button
             * "must work" - so it opens the form rather than dropping somebody
             * on the deals list to hunt for it. See app/(app)/deals/page.tsx. */}
-          {/* DRAWN WHILE YOU WATCH, AND INERT - 4 Dec 2026. It used to vanish
-            * for the viewer, which is one more way his page was not his page.
-            * The button is there; following it would open a new deal under
-            * YOUR name, so while viewing it is a span and not a link. */}
           {view === 'broker' && (
             <Card>
               <div className={CAP}>Start something</div>
-              {/* IT HAS TO LOOK DELIBERATE, NOT BROKEN - 4 Dec 2026.
-                  A washed-out blue block that does nothing when pressed reads
-                  as a bug: "the new dual card doesn't fucking work". So it is
-                  plainly a disabled control, and the line underneath says
-                  whose it is rather than leaving it to a hover. */}
-              {readOnly ? (
-                <>
-                  <span className="inline-block cursor-default rounded-[9px] border border-line
-                                   bg-page px-3.5 py-2 text-[12.5px] font-bold text-faint">
-                    + New deal card
-                  </span>
-                  <p className="mt-2 text-[11.5px] text-faint">
-                    Only {meName.split(' ')[0] || 'they'} can start one of their own.
-                  </p>
-                </>
-              ) : (
+              {/* IT WAS NEVER BROKEN - 4 Dec 2026.
+                *
+                * I disabled this because Fabio pressed it while viewing as
+                * Justin and nothing happened: "the new dual card doesn't
+                * fucking work". So I made it grey, which turned a live control
+                * into one that looks dead - "ffs this button does work!!"
+                *
+                * He is right. It is a LINK to /deals?new=1, which opens the
+                * new-deal form. It creates nothing by itself and it writes
+                * nothing, so there was never anything to guard. The deal is
+                * created by whoever fills the form in.
+                *
+                * The pages that DO write - the week answers, the send - are
+                * guarded at the write. A button that only opens a form is not
+                * one of them. */}
               <Link href="/deals?new=1"
                 className="inline-block rounded-[9px] bg-brand-ink px-3.5 py-2 text-[12.5px]
                            font-bold text-page">
                 + New deal card
               </Link>
-              )}
               <p className="mt-2 text-[11.5px] text-faint">
                 It lands on your name and in our queue.
               </p>

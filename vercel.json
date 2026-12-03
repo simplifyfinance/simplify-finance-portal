@@ -23,6 +23,10 @@
     {
       "path": "/api/credit-day?at=end",
       "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/friday-reminder",
+      "schedule": "0 23 * * 4"
     }
   ]
 }
