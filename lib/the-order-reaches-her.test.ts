@@ -306,6 +306,25 @@ describe('the lodging list tells the brokers apart', () => {
       .not.toContain('canSearch && !bare')
   })
 
+  // AN EMPTY FIELD HAS NOTHING TO SAY, SO IT SAYS NOTHING.
+  //
+  // The borderless version put "find one of theirs…" in grey under the broker's
+  // name, where it reads as a description of the person rather than a box you
+  // type in. Fabio: "'find one of theirs' wtf why do you always do shit like
+  // that". So it is a magnifier until it is pressed.
+  it('with the search as a button, not a grey line under their name', () => {
+    expect(RUN).toContain('const [openSearch, setOpenSearch]')
+    expect(RUN).toContain("openSearch === r.key || q")
+    expect(RUN, 'a borderless input under a name is not a search box')
+      .not.toContain('border-none bg-transparent p-0 text-[12.5px]')
+  })
+
+  // A SEARCH ALREADY TYPED KEEPS ITS BOX. Closing on blur alone would take the
+  // field away from somebody who had just clicked a result.
+  it('and a box with something typed in it stays open', () => {
+    expect(RUN).toContain('if (!q) setOpenSearch(null)')
+  })
+
   // BUT THE TILE STAYS BLACK. Fabio: "why Kylie and Justing sqaures are not
   // black". They have nothing on one filter; they are not switched off.
   it('without greying their tile out', () => {

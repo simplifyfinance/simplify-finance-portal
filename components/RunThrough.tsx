@@ -147,6 +147,9 @@ export default function RunThrough({
   }
 
   const [look, setLook] = useState<Record<string, string>>({})
+  // WHOSE SEARCH BOX IS OPEN, or null for none. 3 Dec 2026 - the field is a
+  // magnifier until somebody presses it. See the broker heading below.
+  const [openSearch, setOpenSearch] = useState<string | null>(null)
   const [showAll, setShowAll] = useState<Record<string, boolean>>({})
   const { say, busy, problem, setProblem, withAnswers } = useSayTheWeek(when)
 
@@ -335,6 +338,7 @@ export default function RunThrough({
   // 13 Nov 2026. Fabio: "roll the list up and down for Mark and Fabio". The
   // first version put the rest behind a "17 more" button, which is a click
   // between a meeting and the deal it is looking for.
+  // WHICH BROKER'S SEARCH IS OPEN. One at a time - see the heading below.
   const section = (list: BrokerRun[], canSearch: boolean,
                    markTheWeek = false) => list.map(r => {
     const q = look[r.key] || ''
@@ -383,24 +387,42 @@ export default function RunThrough({
                            bg-ink text-[14px] font-extrabold tracking-[.5px] text-page">
             {initialsOf(r.name)}
           </span>
-          <span className="min-w-0">
-            <span className="block text-[18px] font-bold leading-tight tracking-[-.25px] text-ink">
-              {r.name}
-            </span>
-            {/* THE SEARCH, UNDER THE NAME AND OUT OF THE WAY. It was a bordered
-              * field beside the name at the same size, which is part of why
-              * five headings read as five search boxes and not five people.
-              * It is drawn for everybody: a broker with nothing on THIS filter
-              * still has a book worth searching, and hiding it was one more
-              * way their row was not the same as the others. */}
-            {canSearch && (
-              <input value={q}
-                onChange={e => setLook(x => ({ ...x, [r.key]: e.target.value }))}
-                placeholder="find one of theirs…"
-                className="mt-[2px] block w-[190px] border-none bg-transparent p-0 text-[12.5px]
-                           text-ink placeholder:text-faint focus:outline-none" />
-            )}
+          <span className="min-w-0 text-[18px] font-bold leading-tight tracking-[-.25px] text-ink">
+            {r.name}
           </span>
+          {/* THE SEARCH IS A BUTTON UNTIL SOMEBODY WANTS IT.
+            *
+            * It was a bordered field beside the name, which is part of why five
+            * headings read as five search boxes and not five people. So I made
+            * it borderless and put it under the name - and a line of grey text
+            * under somebody's name reads as a description of them. Fabio:
+            * "'find one of theirs' wtf why do you always do shit like that".
+            *
+            * A field that is empty has nothing to say, so it says nothing. It
+            * is a magnifier until it is pressed, and a real bordered field once
+            * it is - and a search already typed stays open, because a broker
+            * mid-search must not lose the box. */}
+          {canSearch && (openSearch === r.key || q ? (
+            <input autoFocus value={q}
+              onChange={e => setLook(x => ({ ...x, [r.key]: e.target.value }))}
+              onBlur={() => { if (!q) setOpenSearch(null) }}
+              onKeyDown={e => {
+                if (e.key === 'Escape') { setLook(x => ({ ...x, [r.key]: '' })); setOpenSearch(null) }
+              }}
+              placeholder="Search…"
+              className="w-[200px] flex-none rounded-lg border border-line bg-page px-2.5 py-[5px]
+                         text-[12.5px] text-ink placeholder:text-faint" />
+          ) : (
+            <button type="button" onClick={() => setOpenSearch(r.key)}
+              aria-label={`Find one of ${r.name}'s`}
+              className="grid h-[26px] w-[26px] flex-none place-items-center rounded-lg border
+                         border-line bg-page text-faint hover:border-ink hover:text-ink">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}
+                   strokeLinecap="round" className="h-[13px] w-[13px]">
+                <circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" />
+              </svg>
+            </button>
+          ))}
           {markTheWeek && (() => {
             const mark = weekMark(weekDone[r.key], when)
             return (
