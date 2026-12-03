@@ -64,10 +64,25 @@ export type Column = { key: Step; label: string; cards: any[] }
 /**
  * THE SEVEN COLUMNS, IN THE ORDER THE WORK HAPPENS.
  *
- * A deal with no step recorded is in Formal, which is where a deal enters this
- * run anyway - the same choice lib/board-subtabs.ts made, and for the same
- * reason: filtering would otherwise show nought of everything on day one and
- * read as broken.
+ * A deal with no step recorded falls into Formal, because that is where this
+ * run starts - and until 3 Dec 2026 it fell there whether or not the lender had
+ * approved it. The page loads every LODGED deal, so a file that had reached a
+ * bank and nothing else appeared in Formal with nobody having put it there.
+ *
+ * Julian: "Within the Settlements Tab, one is bringing in deals that have not
+ * yet reached Formal Approval stage. Only when deals reach Formal Approval on
+ * the Deals Board should they appear in Formal on the Settlements Tab."
+ *
+ * He is right, and the column is named after a lender's decision: a deal is in
+ * it because the bank said yes, never because nobody has moved it yet.
+ *
+ * MOVED IS STILL MOVED. A deal somebody has walked along the board keeps the
+ * step they gave it, approval date or not - the board is their record and this
+ * does not overrule it. Only the DEFAULT changes.
+ *
+ * AND THE EARLIER ONES ARE NOT LOST. A lodged deal waiting on its approval is
+ * exactly what the "could settle this month" list is for - see Julian's second
+ * ask. They are two different questions and they were sharing one column.
  */
 export function columnsOf(deals: any[], now: Date = new Date()): Column[] {
   const by: Record<string, any[]> = {}
@@ -78,7 +93,10 @@ export function columnsOf(deals: any[], now: Date = new Date()): Column[] {
       continue
     }
     const s = stepOf(d)
-    by[s && STEPS.includes(s) ? s : 'formal'].push(d)
+    if (s && STEPS.includes(s)) { by[s].push(d) ; continue }
+    // No step, so the lender's own answer decides whether this is settlements'
+    // work yet. Not approved, not on the board.
+    if (String(d?.formal_approval_at ?? '').trim()) by.formal.push(d)
   }
   return STEPS.map(s => ({ key: s, label: STEP_LABEL[s], cards: by[s] }))
 }

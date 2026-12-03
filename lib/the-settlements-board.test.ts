@@ -112,3 +112,49 @@ describe('the screen', () => {
     expect(PAGE).toContain('<SettlementsBoard deals={deals}')
   })
 })
+
+// FORMAL MEANS THE BANK SAID YES - 3 Dec 2026.
+//
+// Julian, on the settlements board: "Within the Settlements Tab, one is
+// bringing in deals that have not yet reached Formal Approval stage. Only when
+// deals reach Formal Approval on the Deals Board should they appear in Formal
+// on the Settlements Tab."
+//
+// The page loads every LODGED deal, and a deal nobody had moved fell into
+// Formal by default - so a file that had reached a lender and nothing else sat
+// in a column named after a decision the lender had not made.
+describe('what lands in Formal when nobody has moved it', () => {
+  const lodged = { id: 'a', deal_name: 'Lodged, waiting', lodged_at: '2026-11-28T00:00:00Z' }
+  const approved = { id: 'b', deal_name: 'Approved', lodged_at: '2026-11-20T00:00:00Z',
+                     formal_approval_at: '2026-12-01T00:00:00Z' }
+
+  const formalCards = (deals: any[]) =>
+    columnsOf(deals).find(c => c.key === 'formal')!.cards.map((d: any) => d.id)
+
+  it('a formally approved deal does', () => {
+    expect(formalCards([approved])).toEqual(['b'])
+  })
+
+  it('a lodged deal with no approval does NOT', () => {
+    expect(formalCards([lodged])).toEqual([])
+  })
+
+  it('and it is on no other column either - it is not settlements’ work yet', () => {
+    const anywhere = columnsOf([lodged]).flatMap(c => c.cards)
+    expect(anywhere).toEqual([])
+  })
+
+  it('an empty approval date is not an approval', () => {
+    expect(formalCards([{ ...lodged, formal_approval_at: '' }])).toEqual([])
+    expect(formalCards([{ ...lodged, formal_approval_at: '   ' }])).toEqual([])
+  })
+
+  // The board is the settlement team's own record. If they have walked a deal
+  // along it, that is where it is - this does not second-guess them.
+  it('a deal somebody HAS moved keeps its step, approval or not', () => {
+    const moved = { ...lodged, settlement_stage: 'contracts_issued' }
+    const cols = columnsOf([moved])
+    expect(cols.find(c => c.key === 'contracts_issued')!.cards.map((d: any) => d.id)).toEqual(['a'])
+    expect(formalCards([moved])).toEqual([])
+  })
+})
