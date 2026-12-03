@@ -431,6 +431,32 @@ export const CHARITY_LOGOS: Record<string, string> = {
 export const logoFor = (key: any): string => CHARITY_LOGOS[String(key || '')] || ''
 
 
+// AND THE LETTERS, FOR A CAUSE WE HAVE NO PICTURE OF.
+//
+// 3 Dec 2026. The screen Fabio approved had a purple square with SCHF written
+// in it. Putting the bear in, I replaced those letters with an empty square and
+// called it done. Fabio: "the letters you had on the mock was good".
+//
+// They are keyed the same way the pictures are, for the same reason: a charity
+// is a setting and can be renamed, and initials worked out from a name give
+// SCHR for "Sydney Children's Hospital, Randwick", which is not what anybody
+// calls them. A cause nobody has written letters for still falls back to its
+// initials, so a new one is never blank.
+
+export const CHARITY_MARKS: Record<string, string> = {
+  schf_randwick: 'SCHF',
+}
+
+/** The two or four letters on a cause with no picture. Never blank. */
+export function markFor(key: any, name?: any): string {
+  const set = CHARITY_MARKS[String(key || '')]
+  if (set) return set
+  const words = String(name || '').replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(Boolean)
+  const letters = words.slice(0, 2).map(w => w[0].toUpperCase()).join('')
+  return letters || '?'
+}
+
+
 // ---------------------------------------------------------------------------
 // THE RUNNING TOTAL
 // ---------------------------------------------------------------------------

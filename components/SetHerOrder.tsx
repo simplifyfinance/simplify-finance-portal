@@ -6,6 +6,7 @@ import { orderPatch, orderFrom, moveBy, takeOff, putOn } from '@/lib/the-order-f
 import { trackingOf, markPatch, movedCount, type Mark } from '@/lib/the-credit-day'
 import { dealMatches } from '@/lib/deal-search'
 import { moveWords } from '@/lib/the-credit-morning'
+import FlagItUrgent from '@/components/FlagItUrgent'
 
 // MANAGEMENT SETS THE ORDER.
 //
@@ -26,7 +27,7 @@ import { moveWords } from '@/lib/the-credit-morning'
 const ARROW = 'rounded-[3px] border border-line bg-page px-[4px] py-[2px] text-[8px] leading-none text-faint'
 
 export default function SetHerOrder({ officerId, name, planDate, plan, deals, me, onDone,
-  others = [], framed = true, history = [], flags = {} }: {
+  others = [], framed = true, history = [], flags = {}, myKey = '', myAsk = null }: {
   officerId: string
   name: string
   /**
@@ -57,10 +58,15 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
   /** Her earlier days, so a deal can say how many of them carried it. Nobody
     * types "moved 3 times" - see movedCount() in lib/the-credit-day.ts. */
   history?: any[]
-  /** The live urgent asks, by deal id. Shown here, SET on the deal itself -
-    * marking one requires a reason, and a reason does not fit on a flag.
-    * See lib/a-slot-each.ts. */
+  /** The live urgent asks, by deal id. Drawn here and now SET here too - see
+    * components/FlagItUrgent.tsx and lib/a-slot-each.ts. */
   flags?: Record<string, { by: string; why: string }>
+  /** The viewer's own broker key, or '' for somebody who carries no files.
+    * 3 Dec 2026: this is what lets Fabio, Kylie and Mark mark one from the band
+    * instead of from a broker screen the portal never gives them. */
+  myKey?: string
+  /** The deal the viewer's one slot is on today, wherever it is. */
+  myAsk?: { id: string; name: string; why: string } | null
 }) {
   const supabase = createSupabaseBrowser()
   const [marks, setMarks] = useState<Record<string, Mark>>(trackingOf(plan))
@@ -213,18 +219,15 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
               </span>
             )}
           </span>
-          {/* THE FLAG IS RED AND IT IS A FLAG. It is DRAWN here and SET on the
-              deal, because marking one requires a reason and a reason does not
-              fit on an icon. One slot per broker per day - lib/a-slot-each.ts. */}
-          {flags[String(d.id)] && (
-            <span title={flags[String(d.id)].why}
-                  className="grid h-[18px] w-[18px] flex-none place-items-center rounded-[4px]
-                             bg-chase-bg text-chase">
-              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5">
-                <path d="M6 3v18" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" fill="none"/>
-                <path d="M6 4.6h12.5l-2.8 3.7 2.8 3.7H6z" fill="currentColor"/></svg>
-            </span>
-          )}
+          {/* THE FLAG IS RED, IT IS A FLAG, AND IT CAN BE PRESSED. 3 Dec 2026.
+              It used to be drawn here and set on the deal page, on a card that
+              only a broker's Today draws - which is every screen except the one
+              management uses. Fabio: "what if i want to click a flag to say this
+              is urgent". One slot per broker per day - lib/a-slot-each.ts. */}
+          <FlagItUrgent dealId={String(d.id)} dealName={String(d.deal_name || '')}
+            flag={flags[String(d.id)] || null} myKey={myKey}
+            mine={Boolean(myAsk && String(myAsk.id) === String(d.id))}
+            alreadyOn={myAsk} onDone={onDone} />
           <span className="text-[11px] text-faint">{d.where}</span>
           {others.length > 0 && (
             <span className="relative flex-none">
@@ -281,15 +284,24 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
                  placeholder="Find one of hers…"
                  className="mb-1 w-full rounded-[7px] border border-field bg-card px-2 py-1
                             text-[11.8px] text-ink" />
+          {/* A ROW, NOT A BUTTON. 3 Dec 2026 - the flag went on these rows too,
+              and a button cannot live inside a button. The name and "add" are
+              the button; the flag sits beside it and has its own job. */}
           {found.slice(0, 20).map(d => (
-            <button key={d.id} type="button"
-                    onClick={() => setIds(x => putOn(x, d.id))}
-                    className="flex w-full items-center gap-2 border-b border-line-soft py-1
-                               text-left text-[12.5px] last:border-b-0">
-              <span className={`flex-1 ${framed ? 'truncate' : ''}`}>{d.deal_name}</span>
-              <span className="text-[11px] text-faint">{d.where}</span>
-              <span className="text-[11px] font-semibold text-brand-ink">add</span>
-            </button>
+            <div key={d.id}
+                 className="flex w-full items-center gap-2 border-b border-line-soft py-1
+                            text-[12.5px] last:border-b-0">
+              <FlagItUrgent dealId={String(d.id)} dealName={String(d.deal_name || '')}
+                flag={flags[String(d.id)] || null} myKey={myKey}
+                mine={Boolean(myAsk && String(myAsk.id) === String(d.id))}
+                alreadyOn={myAsk} onDone={onDone} />
+              <button type="button" onClick={() => setIds(x => putOn(x, d.id))}
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                <span className={`flex-1 ${framed ? 'truncate' : ''}`}>{d.deal_name}</span>
+                <span className="text-[11px] text-faint">{d.where}</span>
+                <span className="text-[11px] font-semibold text-brand-ink">add</span>
+              </button>
+            </div>
           ))}
         </div>
       )}

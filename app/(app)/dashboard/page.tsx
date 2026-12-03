@@ -1,6 +1,7 @@
 import { everyRow } from '@/lib/the-whole-book'
 import { threeDays } from '@/lib/the-credit-day'
 import { askOn } from '@/lib/a-slot-each'
+import { brokerKey as bk } from '@/lib/broker-key'
 import { createSupabaseServer } from '@/lib/supabase-server'
 import { realDealsOnly, REAL_DEALS_OR } from '@/lib/test-deal'
 import { LIGHT_SELECT, HEAVY_SELECT, whoNeedsTheDetail, withTheDetail }
@@ -83,12 +84,28 @@ export default async function Dashboard(
   let canPick: Somebody[] = []
   if (canLook) {
     const [{ data: profs }, { data: offs }] = await Promise.all([
-      supabase.from('user_profiles').select('id, full_name, role, broker_key'),
-      supabase.from('credit_officers').select('user_id').eq('active', true),
+      supabase.from('user_profiles').select('id, full_name, role, broker_key, no_today'),
+      // ON LEAVE IS STILL CREDIT. 3 Dec 2026.
+      //
+      // This asked for active officers only, while the credit band twelve lines
+      // further down asks for active OR on leave. Dinisha is on leave, so she was
+      // in the band with her own section and in this list under "Everyone else".
+      //
+      // Fabio, looking at both at once: "Denisha is sitting under everyone else.
+      // She's not everyone else. She's in fucking credit."
+      //
+      // Two questions that should have had one answer. Same test as the band.
+      supabase.from('credit_officers').select('user_id')
+        .or('active.eq.true,on_leave.eq.true'),
     ])
     const creditIds = new Set((offs || []).map((o: any) => o.user_id).filter(Boolean))
     canPick = (profs || [])
-      .filter((p: any) => p.id !== user.id && (p.full_name || '').trim())
+      // NOBODY WHOSE TODAY DOES NOT EXIST. 3 Dec 2026.
+      //
+      // no_today sends a person to Settlements when they open Today - they work
+      // out of one screen and that is deliberate. Offering to look at their Today
+      // offers a page that is not there.
+      .filter((p: any) => p.id !== user.id && (p.full_name || '').trim() && !p.no_today)
       .map((p: any): Somebody => {
         // ADMIN BEATS BROKER, the same order as lib/which-today.ts.
         //
@@ -346,6 +363,54 @@ export default async function Dashboard(
   const openFor = (officerId: string) => (deals || []).filter((d: any) =>
     d.assigned_credit_officer === officerId && d.status !== 'lost' && !d.settled_at).length
 
+  // THE ONE SLOT THIS PERSON HAS USED TODAY, wherever it is.
+  //
+  // 3 Dec 2026. The flags on the credit band can now be pressed, and the rule
+  // underneath them is one a day. A second press MOVES the slot rather than
+  // giving somebody two, and the screen has to be able to say which file it is
+  // coming off before it does - so the answer is worked out here, once, from
+  // rows this page already holds.
+  const myAsk = (() => {
+    const me = bk(brokerKey)
+    if (!me) return null
+    const d = (deals || []).find((x: any) => askOn(x, today)?.by === me)
+    if (!d) return null
+    return { id: String(d.id), name: String(d.deal_name || ''), why: askOn(d, today)?.why || '' }
+  })()
+
+  // YOUR OWN FILES, ON YOUR OWN TODAY.
+  //
+  // 3 Dec 2026. Fabio, Kylie and Mark are brokers AND admins, and the portal
+  // gives an admin the admin screen - so the card a broker gets, listing what
+  // credit is carrying for them, has never been on the screen the three of them
+  // actually open. Fabio: "I am admin but I am ALSO A BROKER."
+  //
+  // It is not the broker card moved. That one carries "Ask for this next",
+  // which is the button nobody here can find. This is four rows and a flag, in
+  // the column beside the credit team, so the page gets no longer.
+  const myFiles = (() => {
+    const me = bk(brokerKey)
+    if (!me) return []
+    const officerName = new Map(officers.map(o => [String(o.id), o.name as string]))
+    return (deals || [])
+      .filter((d: any) => bk(d.assigned_broker) === me)
+      .filter((d: any) => d.assigned_credit_officer && !d.settled_at && d.status !== 'lost')
+      .map((d: any) => {
+        const oid = String(d.assigned_credit_officer)
+        const a = askOn(d, today)
+        return {
+          id: String(d.id),
+          name: String(d.deal_name || ''),
+          officer: officerName.get(oid) || '',
+          // ON HER DAY, not "she has a plan". A file on nobody's list this
+          // morning is the one worth knowing about.
+          onToday: ((byOfficer.get(oid)?.deal_ids || []) as any[]).map(String).includes(String(d.id)),
+          flag: a ? { by: brokerNames[a.by] || a.by, why: a.why } : null,
+        }
+      })
+      .sort((x: any, y: any) => Number(Boolean(y.flag)) - Number(Boolean(x.flag)))
+  })()
+
   const creditToday = officers.map(o => {
     const row: any = byOfficer.get(o.id)
     return {
@@ -528,6 +593,9 @@ export default async function Dashboard(
           stuckPushes={stuckPushes}
           weekDone={weekDone}
           openOn={weekTab}
+          myFiles={myFiles}
+          myKey={brokerKey ? bk(brokerKey) : ''}
+          myAsk={myAsk}
         />
         {/* THE CREDIT QUEUE, UNDER THE RUN-THROUGH.
           * 18 Nov 2026. Fabio: "the whole point of today for admin which is me
@@ -543,6 +611,8 @@ export default async function Dashboard(
           days={days}
           plansByDay={plansByDay}
           history={planHistory}
+          myKey={brokerKey ? bk(brokerKey) : ''}
+          myAsk={myAsk}
         />
         {/* THE SECOND CHAPTER. 17 Nov 2026, Fabio: "the black bar for
           * settlements and all the boxes for settlements under it."

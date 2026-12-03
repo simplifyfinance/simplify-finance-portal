@@ -7,10 +7,8 @@ import { monthOf, monthName, money } from '@/lib/the-month-so-far'
 import {
   sliceFor, businessMonths, againstTarget, bucketOf, type MonthSlice,
 } from '@/lib/the-settlements-month'
-import { stepOf, isOverdue, daysOnStep, workdaysBetween, pastChaseWords } from '@/lib/the-seven-steps'
-import { settlementSettings, SETTLEMENT_DEFAULTS } from '@/lib/settlement-settings'
+import { workdaysBetween } from '@/lib/the-seven-steps'
 import { amountOf } from '@/lib/deal-phase'
-import { howManyPlanned, plannedWords } from '@/lib/the-settlement-day'
 
 // THE SETTLEMENT MONTH, ON THE SCREEN MANAGEMENT ALREADY OPENS.
 //
@@ -19,7 +17,10 @@ import { howManyPlanned, plannedWords } from '@/lib/the-settlement-day'
 // be rearranged... and then the black bar for settlements and all the boxes for
 // settlements under it."
 //
-// TWO QUESTIONS AND NOTHING ELSE. Will the month land, and is anybody stuck.
+// ONE QUESTION AND NOTHING ELSE. Will the month land.
+//
+// 3 Dec 2026. It used to ask two - the second was "is anybody stuck", which
+// the settlements screen answers properly and this one answered twice over.
 // Three admin panels came off this page on 12 November because none of them was
 // a thing anybody could act on at 9am - "it's just a waste of time" - so every
 // row here is a name, a number of days, or a date running out.
@@ -49,12 +50,7 @@ export default function SettlementsBand({ deals, brokerRows }: {
   const supabase = createSupabaseBrowser()
   const [targets, setTargets] = useState<any[]>([])
   const [brands, setBrands] = useState<any[]>([])
-  const [chase, setChase] = useState(SETTLEMENT_DEFAULTS)
   const [who, setWho] = useState<string | null>(null)   // null is both businesses
-  // WHO HAS SAID WHAT TODAY IS. 18 Nov 2026 - the band could see the month and
-  // not the day. See components/SettlementDay.tsx, which writes these rows.
-  const [staff, setStaff] = useState<any[]>([])
-  const [dayPlans, setDayPlans] = useState<any[]>([])
 
   const month = useMemo(() => monthOf(todayYmd()), [])
 
@@ -62,28 +58,11 @@ export default function SettlementsBand({ deals, brokerRows }: {
     let alive = true
     Promise.all([
       supabase.from('pipeline_targets').select('metric, month, broker_key, amount'),
-      supabase.from('settings').select('brands, settlements').eq('id', 'singleton').maybeSingle(),
-      // WHOSE JOB IT IS, NOT WHO MAY LOOK.
-      //
-      // 18 Nov 2026. This asked for sees_settlements and got eight people -
-      // Dinisha, who is credit, and five staff who have the tab so they can
-      // read it. Fabio: "Denisha, she's a credit assessor... Why is she even
-      // here? Who are these people?"
-      //
-      // sees_settlements is a permission. settlements_team is a job. Using the
-      // first as the second put six people on a list asking them for a plan
-      // they do not owe. See docs/the-settlement-team.sql.
-      supabase.from('user_profiles').select('id, full_name, role, settlements_team')
-        .eq('settlements_team', true),
-      supabase.from('daily_plans').select('user_id, confirmed_at, deal_ids, on_it_now')
-        .eq('plan_date', todayYmd()).not('user_id', 'is', null),
-    ]).then(([t, s, u, p]: any[]) => {
+      supabase.from('settings').select('brands').eq('id', 'singleton').maybeSingle(),
+    ]).then(([t, s]: any[]) => {
       if (!alive) return
       setTargets(t?.data || [])
       setBrands(Array.isArray(s?.data?.brands) ? s.data.brands : [])
-      setChase(settlementSettings(s?.data?.settlements))
-      setStaff((u?.data || []).filter((x: any) => (x.full_name || '').trim()))
-      setDayPlans(p?.data || [])
     })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,13 +86,6 @@ export default function SettlementsBand({ deals, brokerRows }: {
       return b ? ids.has(b.id) : false
     })
   }, [who, deals, businesses, month, targets, brokerRows, brands])
-
-  // PAST ITS CHASE TIME. The only part of this anybody can act on this morning.
-  const stuck = useMemo(() => (mine || [])
-    .filter(d => stepOf(d) && !d.settled_at && isOverdue(d, chase.chase))
-    .map(d => ({ d, days: daysOnStep(d) }))
-    .sort((a, b) => b.days - a.days)
-    .slice(0, 6), [mine, chase])
 
   // EXPECTED, NOT BOOKED. The deals that decide whether the month lands - a
   // date nobody has confirmed, with the month running out.
@@ -204,38 +176,12 @@ export default function SettlementsBand({ deals, brokerRows }: {
         * read is a list with one fewer line. */}
       <div className="flex gap-4 items-start flex-wrap lg:flex-nowrap pb-24">
         <div className="flex-1 min-w-[380px]">
-          <div className="bg-card border-2 border-brand-ink rounded-xl px-4 py-3 mb-3">
-            {/* NOT "STUCK". 18 Nov 2026, Fabio: "what does settlement stuck
-              * means? I hate that word, and I want to know what defines a deal
-              * to be there." It is a clock passing a number he set, so the box
-              * is named after the clock and every row shows the number. */}
-            <div className={CAP}>Past their chase time
-              <span className="ml-auto font-normal tracking-normal normal-case text-[11.5px] text-faint">
-                {stuck.length === 0 ? 'nothing' : `${stuck.length} deal${stuck.length === 1 ? '' : 's'}`}
-              </span>
-            </div>
-            {stuck.length === 0 ? (
-              <p className="text-[12.5px] text-faint m-0">
-                Nothing has been sitting longer than it should.
-              </p>
-            ) : (
-              /* A FIXED BOX. The chapter is the same height whether this is one
-                 deal or thirty - see the house rule: scroll inside, never taller. */
-              <div className="max-h-[188px] overflow-y-auto">
-                {stuck.map(({ d, days }) => (
-                  <Link key={d.id} href={`/deals/${d.id}`}
-                    className="flex items-center gap-3 py-1.5 border-t border-line-soft first:border-0 text-[12.5px] hover:bg-page">
-                    <span className="font-bold flex-1 min-w-0 truncate">{d.deal_name || 'Unnamed deal'}</span>
-                    <span className="text-muted text-[11.5px]">{d.assigned_broker || ''}</span>
-                    <span className="text-[11px] text-faint whitespace-nowrap">
-                      {pastChaseWords(stepOf(d)!, days, chase.chase[stepOf(d)!])}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-
+          {/* PAST THEIR CHASE TIME WENT FROM HERE. 3 Dec 2026.
+            * Fabio: "The past their chase time is fucking useless to me. They
+            * have a settlements page that I can go and rely on." It said the
+            * same thing the settlements screen says, on a page about the month.
+            * The chase settings and pastChaseWords() are untouched - the
+            * settlements screen still uses both. */}
           <div className="bg-card border border-card-line rounded-xl px-4 py-3">
             <div className={CAP}>Expected, not booked
               <span className="ml-auto font-normal tracking-normal normal-case text-[11.5px] text-faint">
@@ -266,49 +212,13 @@ export default function SettlementsBand({ deals, brokerRows }: {
             )}
           </div>
 
-          {/* THE DAY, NOT THE MONTH.
-            * 18 Nov 2026. Everything above this is the month landing. This is
-            * whether anybody is working on it this morning - the one thing the
-            * band could not say until the settlements screen grew a My day.
-            * One row each, named, because a count of 1 of 2 does not tell you
-            * which one to ring. */}
-          {staff.length > 0 && (() => {
-            const byUser = new Map(dayPlans.map((p: any) => [String(p.user_id), p]))
-            const rows = staff.map((p: any) => ({
-              id: String(p.id),
-              name: p.full_name as string,
-              plan: byUser.get(String(p.id)) || null,
-            }))
-            const n = howManyPlanned(rows.map(r => ({ id: r.id, confirmedAt: r.plan?.confirmed_at })))
-            return (
-              <div className="bg-card border border-card-line rounded-xl px-4 py-3 mt-3">
-                <div className={CAP}>The settlement team this morning
-                  <span className="ml-auto font-normal tracking-normal normal-case text-[11.5px] text-faint">
-                    {n.said} of {n.team} have said
-                  </span>
-                </div>
-                <div className="max-h-[150px] overflow-y-auto">
-                {rows.map(r => (
-                  <div key={r.id}
-                    className={`rounded-lg px-3 py-2 mb-1.5 last:mb-0 border-l-4 ${
-                      r.plan?.confirmed_at ? 'bg-done-bg border-done' : 'bg-page border-line'}`}>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[12.5px] font-bold">{r.name}</span>
-                      <span className="text-[11.5px] text-muted">
-                        {plannedWords(r.name, r.plan?.confirmed_at).replace(/^\S+\s/, '')}
-                      </span>
-                      {r.plan?.confirmed_at && (
-                        <span className="ml-auto text-[11.5px] text-faint">
-                          {(r.plan?.deal_ids || []).length} on today
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-                </div>
-              </div>
-            )
-          })()}
+          {/* THE SETTLEMENT TEAM BOX WENT FROM HERE. 3 Dec 2026.
+            * It said that Belle and Julian had pressed a button and how many
+            * files they had picked. Fabio: "All it tells you is that Belle and
+            * Julian wrote a plan. What plan? ... Delete it. I don't give a shit.
+            * We have a settlements tab and they have a target."
+            * A receipt is not information. The My day box that fed it has gone
+            * from the settlements screen too - nobody was reading the answer. */}
         </div>
       </div>
     </>

@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { createSupabaseBrowser } from '@/lib/supabase-browser'
 import { useSayTheWeek } from '@/lib/use-say-the-week'
 import { weekMark } from '@/lib/went-through-the-week'
@@ -17,6 +18,7 @@ import { shareOf } from '@/lib/who-gets-paid-on-this'
 import { NO_TEAM_NAME } from '@/lib/which-team'
 import { dayMonthTime, OFFICE } from '@/lib/same-date-everywhere'
 import { seenState } from '@/lib/the-order-from-above'
+import FlagItUrgent from '@/components/FlagItUrgent'
 
 // THE MONDAY MEETING, ON A SCREEN.
 //
@@ -47,6 +49,7 @@ export default function RunThrough({
   meName = '',
   todayWords = '', now,
   openOn = null,
+  myFiles = [], myKey = '', myAsk = null,
 }: {
   deals: any[]
   brokerNames: Record<string, string>
@@ -68,6 +71,15 @@ export default function RunThrough({
                  plan?: any
                  /** Her open files, which is what an order is chosen from. */
                  openDeals?: Array<{ id: string; deal_name?: string; where?: string }> }>
+  /** THE VIEWER'S OWN FILES THAT CREDIT IS CARRYING. 3 Dec 2026.
+    * Empty for somebody who carries no files of their own, which is most of
+    * this screen's audience. See the card below the credit team. */
+  myFiles?: Array<{ id: string; name: string; officer: string; onToday: boolean
+                    flag: { by: string; why: string } | null }>
+  /** The viewer's broker key, so the flags on those rows can be pressed. */
+  myKey?: string
+  /** Which deal the viewer's one slot is on today. */
+  myAsk?: { id: string; name: string; why: string } | null
   /** Named only when one assessor is carrying far more than the rest. */
   /** Deals pushed to SalesTrekker over an hour ago that never arrived. */
   stuckPushes?: Array<{ id: string; name: string; line: string; at: string }>
@@ -101,6 +113,7 @@ export default function RunThrough({
   openOn?: string | null
   now?: Date
 }) {
+  const router = useRouter()
   const when = now || new Date()
   const supabase = createSupabaseBrowser()
   // THEIR LAST TAB, OR THE FIRST ONE. Checked against SEATS rather than cast -
@@ -660,6 +673,54 @@ export default function RunThrough({
                 band below.
               </p>
             )}
+          </div>
+        )}
+
+        {/* YOUR OWN FILES, FOR THE PEOPLE WHO ARE BOTH. 3 Dec 2026.
+          *
+          * Fabio: "I am admin but I am ALSO A BROKER. Kylie is the same, Mark is
+          * the same." The portal gives an admin the admin screen, so the card a
+          * broker gets - what credit is carrying for me - has never been on the
+          * screen these three actually open.
+          *
+          * It draws nothing at all for Catherine and Alan, who carry no files.
+          * In this column it costs the page no length. */}
+        {myFiles.length > 0 && (
+          <div className="bg-card border border-card-line rounded-xl px-4 py-3 mt-3">
+            <div className={CAP}>Your files with credit
+              <span className="ml-auto font-normal tracking-normal normal-case text-[11.5px] text-faint">
+                {myFiles.length}
+              </span>
+            </div>
+            <div className="max-h-[230px] overflow-y-auto">
+              {myFiles.map(f => (
+                <div key={f.id} className="border-b border-line-soft py-1.5 last:border-b-0">
+                  <div className="flex items-center gap-2">
+                    <FlagItUrgent dealId={f.id} dealName={f.name} flag={f.flag} myKey={myKey}
+                      mine={Boolean(myAsk && myAsk.id === f.id)} alreadyOn={myAsk}
+                      onDone={() => router.refresh()} />
+                    <Link href={`/deals/${f.id}`}
+                      className="min-w-0 flex-1 truncate text-[12.4px] font-semibold hover:underline">
+                      {f.name}
+                    </Link>
+                    <span className="text-[11px] text-faint whitespace-nowrap">{f.officer}</span>
+                    <span className={`rounded-[6px] border px-1.5 text-[10px] whitespace-nowrap ${
+                      f.onToday ? 'border-done-edge bg-done-bg text-done'
+                                : 'border-line bg-page text-muted'}`}>
+                      {f.onToday ? 'On her day' : 'Not on today'}
+                    </span>
+                  </div>
+                  {f.flag && (
+                    <p className="mb-0 mt-[1px] pl-[30px] text-[10.5px] text-chase">
+                      {f.flag.by} &mdash; &ldquo;{f.flag.why}&rdquo;
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p className="mt-2 mb-0 text-[11px] text-faint">
+              Click a flag to ask for one next. One a day, and it clears overnight.
+            </p>
           </div>
         )}
 

@@ -1,3 +1,14 @@
+// NOT RENDERED ANYWHERE. 3 Dec 2026.
+//
+// This drew the My day box on the settlements screen. The only thing that read
+// what it wrote was "The settlement team this morning" on the admin Today, and
+// Fabio deleted that: "All it tells you is that Belle and Julian wrote a plan.
+// What plan? ... Delete it." So the asking went with the reading.
+//
+// Kept rather than deleted because the rows it wrote are still in daily_plans
+// and lib/the-settlement-day.ts is still tested. If settlements ever needs a
+// day again, this is what it looked like.
+
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { createSupabaseBrowser } from '@/lib/supabase-browser'

@@ -45,7 +45,8 @@ const DIM = 'text-[11px] text-[#9A948C]'
 // Three people beside each other with three days each is nine columns and
 // nobody reads it. One person a band, three days across, is three glances down
 // the page - and a day column is wide enough for a name.
-export default function CreditBand({ team, me, days, plansByDay, history = {} }: {
+export default function CreditBand({ team, me, days, plansByDay, history = {},
+                                    myKey = '', myAsk = null }: {
   team: Array<CreditPerson & { plan?: any; yesterdayPlan?: any; openDeals?: any[]
                                onLeave?: boolean
                                flags?: Record<string, { by: string; why: string }> }>
@@ -56,6 +57,11 @@ export default function CreditBand({ team, me, days, plansByDay, history = {} }:
   plansByDay: Record<string, Record<string, any>>
   /** officerId -> her earlier rows, for "moved 3 times". */
   history?: Record<string, any[]>
+  /** The viewer's own broker key, so the flags on these rows can be pressed.
+    * 3 Dec 2026 - see components/FlagItUrgent.tsx. */
+  myKey?: string
+  /** Which deal the viewer's one slot is on today, wherever it is. */
+  myAsk?: { id: string; name: string; why: string } | null
 }) {
   const s = creditMorning(team)
   const now = new Date()
@@ -209,6 +215,8 @@ export default function CreditBand({ team, me, days, plansByDay, history = {} }:
                     framed={false}
                     history={history[t.id] || []}
                     flags={t.flags || {}}
+                    myKey={myKey}
+                    myAsk={myAsk}
                     onDone={() => router.refresh()}
                   />
                 </div>

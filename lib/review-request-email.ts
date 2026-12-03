@@ -21,7 +21,7 @@
 // it and nothing to get wrong. See app/review/[token]/page.tsx.
 import { emailShell, shellButton, FONT } from './email-shell'
 import { type Brand, DEFAULT_BRAND } from './brand'
-import { CHARITY_FALLBACK, logoFor, type Charity } from './review-for-good'
+import { CHARITY_FALLBACK, logoFor, markFor, type Charity } from './review-for-good'
 import { siteUrl } from './site-url'
 
 const esc = (s: any) => String(s ?? '')
@@ -61,7 +61,7 @@ const cause = (c: Charity, accent: string) => {
   // match. A table of its own is the only thing Word will keep square.
   const mark = logo
     ? `<img src="${siteUrl()}${logo}" width="34" height="34" alt="" style="display:block;width:34px;height:34px;border:0;border-radius:8px;" />`
-    : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="34" style="width:34px;"><tr><td width="34" height="34" bgcolor="${c.colour || '#107EA8'}" style="width:34px;height:34px;background-color:${c.colour || '#107EA8'};border-radius:8px;line-height:34px;font-size:0;">&nbsp;</td></tr></table>`
+    : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="34" style="width:34px;"><tr><td width="34" height="34" align="center" bgcolor="${c.colour || '#107EA8'}" style="width:34px;height:34px;background-color:${c.colour || '#107EA8'};border-radius:8px;font-family:${FONT};font-size:10px;font-weight:bold;line-height:34px;text-align:center;color:#ffffff;"><span style="color:#ffffff;">${esc(markFor(c.key, c.name))}</span></td></tr></table>`
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 6px">
   <tr>
     <td width="34" valign="top" style="width:34px;">${mark}</td>

@@ -19,7 +19,6 @@ import {
 import { useBusyWhile } from '@/components/useBusy'
 import Loading from '@/components/Loading'
 import MorningList from '@/components/MorningList'
-import SettlementDay from '@/components/SettlementDay'
 import SettlementsBoard from '@/components/SettlementsBoard'
 import Outstandings from '@/components/Outstandings'
 import { useWhoIAm } from '@/lib/use-who-i-am'
@@ -495,11 +494,13 @@ export default function SettlementsPage() {
           October does not stop needing a chase because somebody clicked into
           November. See components/MorningList.tsx. */}
       <>
-          {/* WHAT I AM DOING TODAY, ABOVE WHAT IS OWED.
-            * 18 Nov 2026. The list says what the book needs; this says which of
-            * it is mine this morning - and it is the only way management can see
-            * the day rather than the month. See components/SettlementDay.tsx. */}
-          <SettlementDay deals={deals} />
+          {/* THE MY DAY BOX WENT FROM HERE. 3 Dec 2026.
+            * It asked Belle and Julian which files were theirs this morning, and
+            * the only thing that read the answer was a box on the admin Today
+            * that Fabio deleted the same afternoon: "I don't care what they did
+            * yesterday, what they're going to do today. Delete it."
+            * Asking a question nobody reads is work we are giving them for
+            * nothing. The morning list below is what they actually work from. */}
           <MorningList deals={deals} />
         </>
 

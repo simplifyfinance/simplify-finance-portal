@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { submitReview, markPosted } from './actions'
-import { logoFor } from '@/lib/review-for-good'
+import { logoFor, markFor } from '@/lib/review-for-good'
 import type { Charity, ReviewLinks } from '@/lib/review-for-good'
 
 // THE CLIENT'S OWN SCREEN.
@@ -181,7 +181,7 @@ export default function ReviewForm(props: Props) {
                     ? <img src={logoFor(c.key)} alt={c.name}
                            style={{ width: '100%', height: '100%', objectFit: 'cover',
                                     display: 'block' }} />
-                    : initials(c.name)}
+                    : markFor(c.key, c.name)}
                 </span>
                 <span style={{ flex: 1 }}>
                   <span style={{ display: 'block', fontSize: 13.3, fontWeight: 700, color: INK,

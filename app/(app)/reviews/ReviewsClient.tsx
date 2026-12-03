@@ -5,7 +5,7 @@ import { createSupabaseBrowser } from '@/lib/supabase-browser'
 import { checkedWrite } from '@/lib/checked-write'
 import {
   owed, owedForMonth, officeMonth, tally, money, brokerRates, headline,
-  namesForTransfer, replyLink, charitiesFrom, logoFor, runningTotal,
+  namesForTransfer, replyLink, charitiesFrom, logoFor, markFor, runningTotal,
   counterIsPublic, counterLine,
   type Charity, type ReviewRow,
 } from '@/lib/review-for-good'
@@ -242,11 +242,12 @@ export default function ReviewsClient({ rows, unreadable, why, brokerNames, char
                 {/* THEIR BEAR. 3 Dec 2026 - the same picture the client sees on
                     the review page, from the same lookup, so the two screens
                     cannot drift apart. No file, no picture, just the colour. */}
-                <span className="h-9 w-9 flex-none overflow-hidden rounded-lg"
+                <span className="grid h-9 w-9 flex-none place-items-center overflow-hidden
+                                 rounded-lg text-[10.5px] font-extrabold text-white"
                       style={{ background: c.colour }}>
-                  {logoFor(c.key) && (
-                    <img src={logoFor(c.key)} alt="" className="h-full w-full object-cover" />
-                  )}
+                  {logoFor(c.key)
+                    ? <img src={logoFor(c.key)} alt="" className="h-full w-full object-cover" />
+                    : markFor(c.key, c.name)}
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-[13px] font-bold text-ink">{c.name}</span>
