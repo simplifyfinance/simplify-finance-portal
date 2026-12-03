@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { createSupabaseBrowser } from '@/lib/supabase-browser'
+import { notSentToUsYet } from '@/lib/the-broker-morning'
 
 // WHO IS DOING THE BORROWING CAPACITY.
 //
@@ -22,11 +23,14 @@ import { createSupabaseBrowser } from '@/lib/supabase-browser'
 // 6 Oct 2026. The prompt band has to count what nobody has started BEFORE it
 // decides whether to draw itself at all, so the question has to be answerable
 // without rendering anything. Same rule, one place.
-export function bcUnanswered(deal: any): boolean {
-  const answered = !!deal?.assigned_credit_officer || !!deal?.bc_self_assigned
-  const finished = deal?.status === 'completed' || !!deal?.settled_at
-  return !answered && !finished
-}
+// 3 Dec 2026: THE RULE MOVED, THE NAME STAYED.
+//
+// The broker's Today now lists exactly these deals, under "Send us a file" -
+// so the button and the list that offers it have to agree about which deals
+// are on it, forever. Two copies of one rule disagreeing is the fault I have
+// chased three times this week, so there is one copy, in the lib, and this is
+// the name the deal page has called it since September.
+export const bcUnanswered = notSentToUsYet
 
 export default function WhoIsDoingTheBc({ deal, onUpdated, bare }: {
   deal: any

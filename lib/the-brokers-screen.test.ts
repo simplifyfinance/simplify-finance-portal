@@ -19,7 +19,12 @@ import { readFileSync } from 'fs'
 
 const TODAY = readFileSync('components/TodayPlan.tsx', 'utf8')
 const WEEK = readFileSync('components/BrokerWeek.tsx', 'utf8')
-const WHERE = readFileSync('components/WhereMyDealsAre.tsx', 'utf8')
+// components/WhereMyDealsAre.tsx is still on disk and still used by nothing on
+// Today - 3 Dec 2026. It is not read here any more; the test below is that it
+// is not drawn.
+const SEND = readFileSync('components/SendUsAFile.tsx', 'utf8')
+const WAIT = readFileSync('components/WaitingOnYourClient.tsx', 'utf8')
+const MORNING = readFileSync('lib/the-broker-morning.ts', 'utf8')
 const DEALS = readFileSync('app/(app)/deals/page.tsx', 'utf8')
 
 describe('the Monday ask', () => {
@@ -51,6 +56,9 @@ describe('the Monday ask', () => {
     const code = WEEK.split('\n')
       .filter(l => !l.trim().startsWith('//') && !l.trim().startsWith('*'))
       .join('\n').toLowerCase()
+      // 3 Dec 2026: the card has a search box now, and `e.target.value` is not
+      // a sales target. The word is still banned; the DOM property is not.
+      .replace(/e\.target\.value/g, '')
     expect(code).not.toContain('target')
     expect(code).not.toContain('overdue')
     expect(code).not.toContain('behind')
@@ -73,21 +81,84 @@ describe('the Monday ask', () => {
   })
 })
 
+// ---------------------------------------------------------------------------
+// WHERE MY DEALS ARE CAME OFF THE PAGE - 3 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// Two faults, one box, and the second is why it had to go rather than be fixed.
+//
+// It drew three of the portal's thirteen stages - only the ones he happened to
+// have deals in - so an empty Compliance looked exactly like a Compliance that
+// does not exist. Fabio: "no compliancd no LO nothing settled really struggling
+// here."
+//
+// And it named a credit officer on files the CLIENT was sitting on. Tavia De
+// Ruvo read "Mellissa Sedin has it, since 30 Oct" beside a box on the same
+// screen saying the same deal had been with the client 34 days: "if something
+// is 'with client' it cant show with melissa as it looks like shes not doing
+// her job."
+//
+// Asked whether to fix it or drop it: "if justin or keanan need to know hwere a
+// deal is at they can click 'delas' correct?... that section shouldnt exist do
+// you agree". Deals draws it properly, with every stage, a filter and a search.
 describe('where my deals are', () => {
-  it('is on the page, and is given his whole book', () => {
-    expect(TODAY).toContain('<WhereMyDealsAre deals={wholeBook} officerName={officerName} />')
+  it('is not drawn, and not imported either', () => {
+    expect(TODAY).not.toContain('<WhereMyDealsAre')
+    expect(TODAY).not.toContain("from '@/components/WhereMyDealsAre'")
   })
 
-  // THE TWO LISTS ARE DIFFERENT ON PURPOSE. `mine` leaves out whatever credit
-  // is carrying so a file is not counted twice; this card exists precisely to
-  // show him which of our credit team is holding each file.
-  it('his whole book, not the list that hides what credit is carrying', () => {
+  // ONE LINE AND A LINK. Everything that box was actually telling him.
+  it('replaced by a line that says how big the book is, next to Deals', () => {
+    expect(TODAY).toContain('openBook(wholeBook')
+    expect(TODAY).toContain('See them all on Deals')
+    expect(TODAY).toContain('href="/deals"')
+  })
+
+  // wholeBook stays: three of the new boxes are built from it.
+  it('while his whole book is still what the new boxes read', () => {
     expect(TODAY).toContain('const wholeBook = useMemo(')
-    expect(TODAY).not.toContain('<WhereMyDealsAre deals={mine}')
+    expect(TODAY).toContain('toSendUs(wholeBook)')
+    expect(TODAY).toContain('waitingOnTheClient(wholeBook)')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// WHAT THE PAGE IS FOR - 3 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// Fabio, after I had drawn three versions of the wrong page: "this is to help
+// us manage the credi workload how they communicate what is comming so we can
+// manage the credit team."
+//
+// That is a test every box has to pass: does it tell us what work is coming, or
+// tell the broker what is stuck and who is holding it? If neither, it is off.
+describe('he sends us the file, we tell him what we did', () => {
+  // THE BUTTON WAS NOT NEW. It has been on the deal page since 27 September,
+  // one deal at a time, so a broker with four unsent files opened four deals.
+  it('the send list uses the rule the deal page already had', () => {
+    expect(TODAY).toContain('<SendUsAFile')
+    expect(SEND).toContain("'/api/allocate-credit-officer'")
+    expect(MORNING).toContain('export function notSentToUsYet')
   })
 
-  it('and every line says who is holding it', () => {
-    expect(WHERE).toContain('whoHasIt(d, officerName)')
+  // NOBODY FROM THIS OFFICE IS NAMED ON A FILE THE CLIENT IS SITTING ON. That
+  // is the whole reason this box exists.
+  it('and a file the client is holding names nobody in credit', () => {
+    expect(TODAY).toContain('<WaitingOnYourClient')
+    expect(WAIT).not.toContain('officerName')
+    expect(WAIT).not.toContain('creditHasIt')
+  })
+
+  // RED AT A FORTNIGHT. Fabio's number, asked for and given: "2 weeks".
+  it('red after a fortnight, which is his number', () => {
+    expect(MORNING).toContain('export const RED_AFTER_DAYS = 14')
+  })
+
+  // NO DEAL IS ON THE SCREEN TWICE. The fault that started all of this was
+  // Tavia De Ruvo appearing in two boxes with two different answers.
+  it('and nothing the client box names is drawn again below it', () => {
+    expect(TODAY).toContain('const chaseList = useMemo(')
+    expect(TODAY).toContain('named.has(String(x.deal?.id))')
   })
 })
 

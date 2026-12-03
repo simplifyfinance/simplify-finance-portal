@@ -6,6 +6,8 @@ import { progress, progressWords, isMonday } from '@/lib/the-brokers-monday'
 import { useWentThrough } from '@/lib/use-went-through'
 import { whereItIs } from '@/lib/the-run-through'
 import { money } from '@/lib/money'
+import { useState } from 'react'
+import { dealMatches } from '@/lib/deal-search'
 
 // IT IS MONDAY - WHAT IS COMING THIS WEEK?
 //
@@ -42,32 +44,57 @@ export default function BrokerWeek({ deals, now = new Date(), onAnswered }: {
   onAnswered?: () => void
 }) {
   const { say, busy, problem, withAnswers } = useSayTheWeek(now)
+  // A SEARCH, ONCE THERE IS ENOUGH TO SEARCH. 3 Dec 2026, Fabio: "add a box
+  // with search bar where he can answer whne do you expect this deal to be
+  // lodged this week next". Same field as the meeting screen and as Send us a
+  // file - one shape for "find a client" in the whole portal.
+  const [look, setLook] = useState('')
   // The bottom button. Its own write, its own failure, nothing shared with
   // the three answers above - see lib/use-went-through.ts.
   const week = useWentThrough(now)
-  const rows = withAnswers(deals)
-  const p = progress(rows, now)
+  const all = withAnswers(deals)
+  const q = look.trim()
+  const rows = q ? all.filter((d: any) => dealMatches(d, q)) : all
+  const p = progress(all, now)
 
-  if (rows.length === 0) return null
+  if (all.length === 0) return null
 
   return (
     <div className="mb-3 rounded-xl border-2 border-ink bg-card px-4 py-3.5">
       <div className="mb-2.5 flex flex-wrap items-center gap-2">
-        <span className="text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-muted">
-          {isMonday(now) ? 'It is Monday — what is coming this week?' : 'What is coming this week?'}
+        {/* THE HEADING SAYS WHY HE IS BEING ASKED - 3 Dec 2026.
+            It said "It is Monday — what is coming this week?", which on a
+            Thursday said Monday, and on any day said nothing about what the
+            answer is for. Fabio: "somehting share when deals are going to be
+            lodge so we can manage our workload kind of thing". */}
+        <span className="text-[15.5px] font-bold tracking-[-.2px] text-ink">
+          Tell us when these are lodging
         </span>
-        <span className="ml-auto text-[11px] text-faint">
-          nobody sees this but us, and it only takes a minute
-        </span>
+        <span className="rounded-full border border-done-edge bg-done-bg px-2 py-px
+                         text-[12px] font-extrabold text-done">{all.length}</span>
       </div>
 
-      <p className="mb-3 text-[13px] leading-relaxed text-body">
-        Tell us which of these you think will lodge, and we will have the credit and
-        settlements team ready for them.{' '}
-        <b className="text-ink">
-          {rows.length} deal{rows.length === 1 ? '' : 's'} you are talking to clients about.
-        </b>
+      <p className="mb-3 text-[12.6px] leading-relaxed text-muted">
+        It is how we plan the credit team&rsquo;s workload for the week.
       </p>
+
+      {all.length > 4 && (
+        <div className="relative mb-2.5">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}
+               strokeLinecap="round"
+               className="pointer-events-none absolute left-[11px] top-[11px] h-[13px] w-[13px] text-faint">
+            <circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" />
+          </svg>
+          <input value={look} onChange={e => setLook(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Escape') setLook('') }}
+            placeholder="Find a deal to answer for…"
+            className="w-full rounded-[9px] border border-field bg-page py-2 pl-8 pr-3
+                       text-[13px] text-ink placeholder:text-faint" />
+        </div>
+      )}
+      {q && rows.length === 0 && (
+        <p className="py-1 text-[12.5px] text-faint">No deal of yours matches that.</p>
+      )}
 
       {problem && (
         <p className="mb-2 rounded-lg border border-chase-edge bg-chase-bg px-3 py-1.5
@@ -130,6 +157,11 @@ export default function BrokerWeek({ deals, now = new Date(), onAnswered }: {
         )}
         <span className="text-[12px] text-faint">
           {week.told && week.toldAt ? week.toldAt : progressWords(p)}
+        </span>
+        {/* WHERE THE ANSWER GOES. He is being asked for something; the least
+            the box can do is say who reads it. */}
+        <span className="w-full text-[11.5px] text-faint">
+          Your answer lands on our Today straight away, under your name.
         </span>
       </div>
 

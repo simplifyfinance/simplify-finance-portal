@@ -48,6 +48,9 @@ describe('it is on the deal page now', () => {
 describe('it is a question, not a permanent row of buttons', () => {
   const src = read('../components/WhoIsDoingTheBc.tsx')
   const code = strip(src)
+  // THE RULE ITSELF LIVES IN THE LIB AS OF 3 Dec 2026 - see the note on
+  // notSentToUsYet(). This file still owns the NAME and the "return null".
+  const RULE = strip(read('./the-broker-morning.ts'))
 
   it('disappears once somebody is on it', () => {
     expect(code).toContain('assigned_credit_officer')
@@ -55,12 +58,18 @@ describe('it is a question, not a permanent row of buttons', () => {
     // The rule moved into bcUnanswered() so the prompt band can count the
     // question before drawing anything. Same rule, asked from one place.
     expect(code).toContain('if (!bcUnanswered(deal)) return null')
-    expect(code).toContain('return !answered && !finished')
+    // 3 Dec 2026: THE RULE MOVED INTO THE LIB, THE NAME STAYED HERE.
+    // The broker's Today lists exactly these deals under "Send us a file", so
+    // the button and the list that offers it must agree about which deals are
+    // on it. One copy, in lib/the-broker-morning.ts, re-exported under the
+    // name the deal page has used since September.
+    expect(code).toContain('export const bcUnanswered = notSentToUsYet')
+    expect(RULE).toContain('return !answered && !finishedWith(deal)')
   })
 
   it('and never shows on a finished deal', () => {
-    expect(code).toContain("deal?.status === 'completed'")
-    expect(code).toContain('settled_at')
+    expect(RULE).toContain("txt(deal?.status) === 'completed'")
+    expect(RULE).toContain('settled_at')
   })
 
   it('does the same two things the old buttons did', () => {

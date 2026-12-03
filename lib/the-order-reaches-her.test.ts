@@ -306,23 +306,28 @@ describe('the lodging list tells the brokers apart', () => {
       .not.toContain('canSearch && !bare')
   })
 
-  // AN EMPTY FIELD HAS NOTHING TO SAY, SO IT SAYS NOTHING.
+  // THE SEARCH IS NOT IN THE HEADING AT ALL ANY MORE.
   //
-  // The borderless version put "find one of theirs…" in grey under the broker's
-  // name, where it reads as a description of the person rather than a box you
-  // type in. Fabio: "'find one of theirs' wtf why do you always do shit like
-  // that". So it is a magnifier until it is pressed.
-  it('with the search as a button, not a grey line under their name', () => {
-    expect(RUN).toContain('const [openSearch, setOpenSearch]')
-    expect(RUN).toContain("openSearch === r.key || q")
+  // It was a bordered field beside the name - five people, five search boxes.
+  // Then a borderless one under the name, which reads as a description of the
+  // person: "'find one of theirs' wtf why do you always do shit like that".
+  // Then a magnifier each, which is five buttons doing one job.
+  //
+  // It is one field above the list, searching every broker on it. In a meeting
+  // somebody says a client's name, not whose client it is.
+  it('with no search box in the heading at all', () => {
+    expect(RUN).toContain('const searchBox = (scope: string)')
+    expect(RUN).toContain('Find a client…')
     expect(RUN, 'a borderless input under a name is not a search box')
       .not.toContain('border-none bg-transparent p-0 text-[12.5px]')
+    expect(RUN).not.toContain('const [openSearch, setOpenSearch]')
   })
 
-  // A SEARCH ALREADY TYPED KEEPS ITS BOX. Closing on blur alone would take the
-  // field away from somebody who had just clicked a result.
-  it('and a box with something typed in it stays open', () => {
-    expect(RUN).toContain('if (!q) setOpenSearch(null)')
+  // MID-SEARCH, A BROKER WITH NO MATCH IS NOT DRAWN. Five headings each saying
+  // "nothing matches" is not an answer, it is five answers.
+  it('and a broker with no match drops out of the list while searching', () => {
+    expect(RUN).toContain('if (found && found.length === 0) return null')
+    expect(RUN).toContain('No client on this list matches that.')
   })
 
   // BUT THE TILE STAYS BLACK. Fabio: "why Kylie and Justing sqaures are not

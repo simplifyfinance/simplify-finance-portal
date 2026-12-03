@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createSupabaseBrowser } from '@/lib/supabase-browser'
 import { useSayTheWeek } from '@/lib/use-say-the-week'
-import { weekMark } from '@/lib/went-through-the-week'
 import { ANSWERS, answerOf, type AnswerKey } from '@/lib/lodging-when'
 import {
   CARRIED_WORDS, SEATS, SEAT_LABEL, SHOW_AT_ONCE, STAGE_TONE, carriedOver, inTeam, isSlipping,
@@ -41,12 +40,11 @@ const CAP = 'text-[10.5px] font-bold tracking-[0.08em] uppercase text-muted'
 
 // THE MARK IS ONLY EVER HERE, on the people running the meeting's screen.
 // Nothing on a broker's own page goes red - see lib/the-brokers-monday.ts.
-const WEEK_MARK = 'text-[11px] font-bold rounded-lg border px-2 py-[2px] whitespace-nowrap'
 
 export default function RunThrough({
   deals, brokerNames, brokerRows, secondTeam = 'Simplify Finance Brokers',
   target: savedTarget, canSetTarget = false, firstTeam = 'Simplify Finance',
-  team = [], stuckPushes = [], weekDone = {},
+  team = [], stuckPushes = [],
   meName = '',
   todayWords = '', now,
   openOn = null,
@@ -93,6 +91,8 @@ export default function RunThrough({
    * written - see lib/went-through-the-week.ts. A missing key simply means
    * he has not pressed it, which is the whole thing the mark exists to say.
    */
+  /** Kept so the dashboard can keep passing it. Nothing draws it since the
+    * badge that nagged about it came off - 3 Dec 2026. */
   weekDone?: Record<string, { week_done_at?: string | null }>
   /**
    * WHICH TAB TO OPEN ON - this person's last one, off their login.
@@ -146,10 +146,16 @@ export default function RunThrough({
     supabase.rpc('set_the_week_tab', { p_tab: s }).then(() => {})
   }
 
+  // ONE SEARCH FOR THE WHOLE LIST - 3 Dec 2026.
+  //
+  // It was one field per broker, which is five search boxes on a screen that
+  // has five people on it, and the heading stopped reading as a person. Then it
+  // was a magnifier per broker, which is five buttons doing one job.
+  //
+  // It is one field at the top of the card now, the same field as the broker's
+  // own Today, and it searches across every broker on the list - which is what
+  // somebody in a meeting actually wants: the name, not whose name it is under.
   const [look, setLook] = useState<Record<string, string>>({})
-  // WHOSE SEARCH BOX IS OPEN, or null for none. 3 Dec 2026 - the field is a
-  // magnifier until somebody presses it. See the broker heading below.
-  const [openSearch, setOpenSearch] = useState<string | null>(null)
   const [showAll, setShowAll] = useState<Record<string, boolean>>({})
   const { say, busy, problem, setProblem, withAnswers } = useSayTheWeek(when)
 
@@ -338,12 +344,33 @@ export default function RunThrough({
   // 13 Nov 2026. Fabio: "roll the list up and down for Mark and Fabio". The
   // first version put the rest behind a "17 more" button, which is a click
   // between a meeting and the deal it is looking for.
-  // WHICH BROKER'S SEARCH IS OPEN. One at a time - see the heading below.
-  const section = (list: BrokerRun[], canSearch: boolean,
-                   markTheWeek = false) => list.map(r => {
-    const q = look[r.key] || ''
-    const found = q.trim().length >= 2 ? r.all.filter(d => matches(d, q)) : null
+  // ONE FIELD ABOVE THE LIST, searching across every broker on it. In a
+  // meeting somebody says a client's name, not whose client it is.
+  const searchBox = (scope: string) => (
+    <div className="relative mb-2">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}
+           strokeLinecap="round"
+           className="pointer-events-none absolute left-[11px] top-[11px] h-[13px] w-[13px] text-faint">
+        <circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" />
+      </svg>
+      <input value={look[scope] || ''}
+        onChange={e => setLook(x => ({ ...x, [scope]: e.target.value }))}
+        onKeyDown={e => { if (e.key === 'Escape') setLook(x => ({ ...x, [scope]: '' })) }}
+        placeholder="Find a client…"
+        className="w-full rounded-[9px] border border-field bg-page py-2 pl-8 pr-3
+                   text-[13px] text-ink placeholder:text-faint" />
+    </div>
+  )
+
+  const section = (list: BrokerRun[], canSearch: boolean, scope = 'mine') => {
+  const q = canSearch ? (look[scope] || '') : ''
+  const searching = q.trim().length >= 2
+  const rows = list.map(r => {
+    const found = searching ? r.all.filter(d => matches(d, q)) : null
     const deals = found ?? r.deals
+    // MID-SEARCH, A BROKER WITH NO MATCH IS NOT DRAWN AT ALL. Five headings
+    // each saying "nothing matches" is not an answer, it is five answers.
+    if (found && found.length === 0) return null
     // A BROKER WITH NOTHING ON THIS LIST IS ONE LINE, NOT A BLOCK.
     //
     // Kylie and Justin have nothing on "this week" and were drawn exactly as
@@ -402,35 +429,11 @@ export default function RunThrough({
             * is a magnifier until it is pressed, and a real bordered field once
             * it is - and a search already typed stays open, because a broker
             * mid-search must not lose the box. */}
-          {canSearch && (openSearch === r.key || q ? (
-            <input autoFocus value={q}
-              onChange={e => setLook(x => ({ ...x, [r.key]: e.target.value }))}
-              onBlur={() => { if (!q) setOpenSearch(null) }}
-              onKeyDown={e => {
-                if (e.key === 'Escape') { setLook(x => ({ ...x, [r.key]: '' })); setOpenSearch(null) }
-              }}
-              placeholder="Search…"
-              className="w-[200px] flex-none rounded-lg border border-line bg-page px-2.5 py-[5px]
-                         text-[12.5px] text-ink placeholder:text-faint" />
-          ) : (
-            <button type="button" onClick={() => setOpenSearch(r.key)}
-              aria-label={`Find one of ${r.name}'s`}
-              className="grid h-[26px] w-[26px] flex-none place-items-center rounded-lg border
-                         border-line bg-page text-faint hover:border-ink hover:text-ink">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}
-                   strokeLinecap="round" className="h-[13px] w-[13px]">
-                <circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" />
-              </svg>
-            </button>
-          ))}
-          {markTheWeek && (() => {
-            const mark = weekMark(weekDone[r.key], when)
-            return (
-              <span className={`${WEEK_MARK} ${mark.done
-                ? 'border-done-edge bg-done-bg text-done'
-                : 'border-chase-edge bg-chase-bg text-chase'}`}>{mark.words}</span>
-            )
-          })()}
+          {/* NO "HAS NOT BEEN THROUGH IT" - 3 Dec 2026.
+            * Fabio: "why 'has not been though' is there get rid of that." It
+            * marked a broker who had not pressed "That is my week", which is a
+            * fact about a button rather than about any deal on the list - and
+            * it was in red, beside their name, every week. */}
           {/* THE MONEY IS THE BIG NUMBER AND THE COUNT IS THE SMALL ONE UNDER
             * IT. "2 · $819,000" in 11px faint was neither. */}
           <span className="ml-auto text-right">
@@ -467,7 +470,17 @@ export default function RunThrough({
         )}
       </div>
     )
-  })
+  }).filter(Boolean)
+  return (
+    <>
+      {canSearch && searchBox(scope)}
+      {rows}
+      {searching && rows.length === 0 && (
+        <p className="py-3 text-[12.5px] text-faint">No client on this list matches that.</p>
+      )}
+    </>
+  )
+  }
 
   return (
     <div className="mb-6">
@@ -629,7 +642,7 @@ export default function RunThrough({
               ? 'Every deal has an answer. That is the meeting done.'
               : `Nothing on ${SEAT_LABEL[seat].toLowerCase()}.`}
           </div>
-        ) : section(mine, true)}
+        ) : section(mine, true, 'mine')}
       </div>
       {/* A DEAL NOBODY HAS. That is all this box is now.
         *
@@ -689,7 +702,7 @@ export default function RunThrough({
             /* A SEARCH BOX FOR THEM TOO. 18 Nov 2026 - this section was
                 built with search switched off, so Justin and Keanen were the
                 only two brokers who could not look anything up. */
-            : section(theirs, true, true)}
+            : section(theirs, true, 'theirs')}
         </div>
       )}
       </div>

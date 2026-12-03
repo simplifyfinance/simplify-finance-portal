@@ -48,15 +48,24 @@ describe('the broker presses it and something is written', () => {
   })
 })
 
-describe('and the meeting can see it', () => {
-  it('the mark is the shared rule, not a second idea of seen', () => {
-    expect(RUN).toContain("from '@/lib/went-through-the-week'")
-    expect(RUN).toContain('weekMark(weekDone[r.key], when)')
-  })
-
-  it('red until he has, green after', () => {
-    expect(RUN).toContain('border-done-edge bg-done-bg text-done')
-    expect(RUN).toContain('border-chase-edge bg-chase-bg text-chase')
+// THE BADGE CAME OFF THE MEETING SCREEN - 3 Dec 2026.
+//
+// Fabio, looking at the lodging list: "why 'has not been though' is there get
+// rid of that."
+//
+// He is right. "Has not been through it" reported whether a broker had pressed
+// a button, which is a fact about the portal rather than about any deal on the
+// list - and it sat in red beside his name, every week, next to deals that were
+// all perfectly in order.
+//
+// THE BUTTON ITSELF IS UNTOUCHED. week_done_at is still written, still read by
+// weekMark(), and the tests above this line still hold. What is gone is one
+// badge on one screen.
+describe('and the meeting does not nag about it', () => {
+  it('no longer carries the badge', () => {
+    expect(RUN).not.toContain('weekMark(')
+    expect(RUN).not.toContain('Has not been through it')
+    expect(RUN).not.toContain('WEEK_MARK')
   })
 
   // THE MARK IS ON THE ADMIN SCREEN AND NOWHERE ELSE. Keanen and Justin are
@@ -67,12 +76,16 @@ describe('and the meeting can see it', () => {
   // here - so Justin and Keanen were the only brokers who could not look a deal
   // up. It is true now. The third argument is the week mark, and that is still
   // theirs alone, which is what this test is about.
-  it('only in the Simplify Finance Brokers section', () => {
-    expect(RUN).toContain('section(theirs, true, true)')
-    expect(RUN, 'the other section must not carry the mark').toContain('section(mine, true)')
+  // ONE SEARCH FIELD PER LIST, and both lists have one. 18 Nov 2026 is when
+  // Justin and Keanen got a search at all; 3 Dec is when five fields became
+  // one, searching across every broker on the list.
+  it('and both lists carry the one search field', () => {
+    expect(RUN).toContain("section(theirs, true, 'theirs')")
+    expect(RUN).toContain("section(mine, true, 'mine')")
+    expect(RUN).toContain('const searchBox = (scope: string)')
   })
 
-  it('and the page hands it the brokers own rows', () => {
+  it('and the page still hands it the brokers own rows', () => {
     expect(PAGE).toContain('weekDone={weekDone}')
     expect(PAGE).toContain("from('user_profiles')")
     expect(PAGE).toContain('week_done_at')

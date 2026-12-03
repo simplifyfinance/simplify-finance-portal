@@ -135,9 +135,17 @@ describe('three views, and admin wins', () => {
     // went on passing because the COMMENT recording their removal still spells
     // them out. A test that asserts the presence of something deliberately
     // deleted is worse than no test: it reads as cover.
+    // 3 Dec 2026: two of these were renamed on the broker's page.
+    //   "What credit is doing on your files today" -> "Files we are working on"
+    //      Fabio: "'habe not finish' too negative files we are working on".
+    //   "Chase these - waiting on somebody outside" -> "Also waiting on
+    //      somebody outside", because the client half of it became its own box
+    //      and "somebody outside" meant the client nearly every time.
     for (const want of [
-      'What credit is doing on your files today',  // broker
-      'Chase these',                               // broker
+      'Files we are working on',                   // broker
+      'Also waiting on somebody outside',          // broker
+      'Send us a file',                            // broker, new
+      'Waiting on your client',                    // broker, new
       'The team today',                            // admin only, as of 15 Nov
     ]) {
       expect(CODE, `the page no longer says "${want}"`).toContain(want)
@@ -159,7 +167,11 @@ describe('three views, and admin wins', () => {
   })
 
   it('and the chase list carries ages, oldest first', () => {
-    expect(CODE).toContain('oldestFirst(elsewhere')
+    // 3 Dec 2026: the list it sorts is chaseList, which is `elsewhere` with
+    // anything the new client box already named taken out - so no deal is on a
+    // broker's screen twice. The ordering rule is unchanged.
+    expect(CODE).toContain('oldestFirst(chaseList')
+    expect(CODE).toContain('const chaseList = useMemo(')
     expect(CODE).toContain('waitedWords(daysWaiting(deal, now))')
   })
 })

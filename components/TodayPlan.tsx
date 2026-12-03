@@ -5,11 +5,14 @@ import AskForThisNext from '@/components/AskForThisNext'
 import { createSupabaseBrowser } from '@/lib/supabase-browser'
 import { dayMonth, dayMonthTime, OFFICE } from '@/lib/same-date-everywhere'
 import BrokerWeek from '@/components/BrokerWeek'
-import WhereMyDealsAre from '@/components/WhereMyDealsAre'
+import SendUsAFile from '@/components/SendUsAFile'
+import WaitingOnYourClient from '@/components/WaitingOnYourClient'
+import { toSendUs, waitingOnTheClient, openBook, shortMoney } from '@/lib/the-broker-morning'
 import { askAbout } from '@/lib/the-brokers-monday'
 import TheOrderCame from '@/components/TheOrderCame'
 import { whoHasIt, holderLabel } from '@/lib/who-has-it'
-import { isFinished, phaseOf, PHASE_LABEL } from '@/lib/deal-phase'
+import { isFinished, phaseOf, PHASE_LABEL, amountOf } from '@/lib/deal-phase'
+import { whereItIs } from '@/lib/the-run-through'
 import { whichToday, type TodayView } from '@/lib/which-today'
 import TheCheckIn from '@/components/TheCheckIn'
 import { creditDay, openWithSuggestion, PRE_TICKED } from '@/lib/the-credit-order'
@@ -519,6 +522,39 @@ export default function TodayPlan({
     [deals, brokerKey])
   const askThisWeek = useMemo(
     () => askAbout(deals, brokerKey, sameBroker), [deals, brokerKey])
+
+  // ---- the broker's three new questions - 3 Dec 2026 ----------------------
+  //
+  // Fabio, after I had drawn three versions of the wrong page: "this is to help
+  // us manage the credi workload how they communicate what is comming so we can
+  // manage the credit team." Every one of these answers that or is not here.
+  // See lib/the-broker-morning.ts.
+
+  /** His clients we have not started on. The whole signal, and a real button. */
+  const toSend = useMemo(() => toSendUs(wholeBook).map(d => ({
+    id: String(d.id), deal_name: d.deal_name, where: whereItIs(d),
+  })), [wholeBook])
+
+  /** Files his client is sitting on. NOBODY from this office is named on one. */
+  const clientHas = useMemo(() => waitingOnTheClient(wholeBook), [wholeBook])
+
+  /** The one line that replaced the whole "Where my deals are" box. */
+  const myBook = useMemo(() => openBook(wholeBook, d => amountOf(d) || 0), [wholeBook])
+
+  /**
+   * NO DEAL IS ON THIS SCREEN TWICE - 3 Dec 2026.
+   *
+   * The chase card below and the new client box are both "waiting on somebody
+   * outside". Whatever the client box has named is taken out of the chase card,
+   * so what is left there is the lender and the valuer. Fabio, on the old page:
+   * Tavia De Ruvo appeared in two boxes at once, with two different answers
+   * about who was holding her.
+   */
+  const chaseList = useMemo(() => {
+    if (view !== 'broker') return elsewhere
+    const named = new Set(clientHas.map(c => String(c.id)))
+    return elsewhere.filter(x => !named.has(String(x.deal?.id)))
+  }, [elsewhere, clientHas, view])
   const officerName = (id: any) =>
     officers.find(o => o.id === String(id ?? ''))?.name || ''
 
@@ -811,13 +847,25 @@ export default function TodayPlan({
         * not his fault, and a red chip reads as though it were. The order
         * carries the same information without the accusation.
         * See lib/how-long-waiting.ts. */}
+      {/* "CHASE THESE" BECAME TWO BOXES FOR A BROKER - 3 Dec 2026.
+        *
+        * "Waiting on somebody outside" was the client nearly every time, and
+        * saying "somebody outside" when you mean the client is how the same
+        * deal ended up in two boxes on one screen. The documents his client
+        * owes us are their own box now, with the days on the row and a way to
+        * ask again - see components/WaitingOnYourClient.tsx.
+        *
+        * WHAT IS LEFT HERE IS THE LENDER AND THE VALUER, which nobody inside
+        * the business can move either, and which that box deliberately does not
+        * cover. Anything already named above is filtered out below, so no deal
+        * is on this screen twice. */}
       <div className={CAP}>
         {meOfficerId ? 'Yours, with the lender'
-          : view === 'broker' ? 'Chase these — waiting on somebody outside'
+          : view === 'broker' ? 'Also waiting on somebody outside'
           : 'Your deals, waiting on someone else'}
-        {' '}&mdash; {elsewhere.length}
+        {' '}&mdash; {chaseList.length}
       </div>
-      {oldestFirst(elsewhere, r => r.deal, now).slice(0, 6).map(({ deal, has }) => (
+      {oldestFirst(chaseList, r => r.deal, now).slice(0, 6).map(({ deal, has }) => (
         <Row key={deal.id}>
           <Link href={`/deals/${deal.id}`} className="flex-1 font-semibold hover:underline">{deal.deal_name}</Link>
           <span className={`${PILL} ${has!.style}`}>{has!.label}</span>
@@ -943,6 +991,36 @@ export default function TodayPlan({
             * same three buttons, same three answers, written by the same
             * function. Nobody types anything twice.
             * See components/BrokerWeek.tsx and lib/the-brokers-monday.ts. */}
+          {/* SEND US A FILE - 3 Dec 2026, and it is the top of the page.
+            *
+            * Fabio, describing the page he wanted after I had drawn three he
+            * did not: "Justin logs in he see a list of his clients and he sends
+            * the file to us."
+            *
+            * The button is not new - components/WhoIsDoingTheBc.tsx has had it
+            * on the deal page since 27 September, one deal at a time, so a
+            * broker with four unsent files opened four deals. Here it is the
+            * list, and the list IS the signal: no date typed, no promise made,
+            * a real file landing in our queue. */}
+          {view === 'broker' && toSend.length > 0 && (
+            <div className="mb-3 rounded-xl border-2 border-ink bg-card px-4 py-3.5">
+              <div className="mb-1 flex items-center gap-2">
+                <span className="text-[15.5px] font-bold tracking-[-.2px] text-ink">Send us a file</span>
+                <span className="rounded-full bg-ink px-2 py-px text-[12px] font-extrabold text-page">
+                  {toSend.length}
+                </span>
+              </div>
+              <p className="mb-2.5 text-[12.6px] text-muted">
+                Your clients we have not started on. One press puts it in front of credit today.
+              </p>
+              {readOnly
+                ? <p className="text-[12.5px] italic text-faint">
+                    {toSend.length} waiting to be sent. Only {meName.split(' ')[0] || 'they'} can send them.
+                  </p>
+                : <SendUsAFile deals={toSend} onSent={() => window.location.reload()} />}
+            </div>
+          )}
+
           {view === 'broker' && !readOnly && <BrokerWeek deals={askThisWeek} />}
           {view === 'broker' && readOnly && askThisWeek.length > 0 && (
             <div className="mb-3 rounded-xl border-2 border-ink bg-card px-4 py-3.5">
@@ -953,11 +1031,25 @@ export default function TodayPlan({
             </div>
           )}
 
-          {/* WHAT WE ARE DOING WITH HIS FILES, which is the thing a
-            * self-employed broker cannot see today and rings up to ask. */}
-          {view === 'broker' && (
-            <WhereMyDealsAre deals={wholeBook} officerName={officerName} />
-          )}
+          {/* "WHERE MY DEALS ARE" CAME OFF THIS PAGE - 3 Dec 2026.
+            *
+            * It drew his book by stage, with a row per deal naming the credit
+            * officer on it. Two faults, one box.
+            *
+            * It showed three of the portal's thirteen stages - only the ones he
+            * happened to have deals in - so an empty Compliance looked exactly
+            * like a Compliance that does not exist. And it named the credit
+            * officer on files the CLIENT was sitting on: Tavia De Ruvo read
+            * "Mellissa Sedin has it, since 30 Oct" beside a box on the same
+            * screen saying the same deal had been with the client 34 days.
+            * Fabio: "if something is 'with client' it cant show with melissa as
+            * it looks like shes not doing her job."
+            *
+            * Asked whether it should be fixed or removed: "if justin or keanan
+            * need to know hwere a deal is at they can click 'delas' correct?...
+            * that section shouldnt exist do you agree". Deals draws it properly,
+            * with every stage, a filter and a search. So it is one line and a
+            * link, at the bottom of this column. */}
 
           {/* NO DAY LIST FOR A BROKER. 15 Nov 2026.
             *
@@ -969,10 +1061,24 @@ export default function TodayPlan({
             <Card>
               {/* 15 Nov 2026: was "With credit today - your files on somebody's plan",
                 which does not say whose files or what is happening to them. This
-                card exists to stop the "is anyone actually on this?" phone call. */}
-              <div className={CAP}>What credit is doing on your files today</div>
+                card exists to stop the "is anyone actually on this?" phone call.
+
+                3 Dec 2026: and it is "Files we are working on" now. Fabio, on
+                the old wording: "'habe not finish' too negative files we are
+                working on". A file on somebody's desk is work in progress, not
+                a thing we have failed to finish. */}
+              <div className="mb-1 flex items-center gap-2">
+                <span className="text-[15.5px] font-bold tracking-[-.2px] text-ink">
+                  Files we are working on
+                </span>
+                <span className="rounded-full border border-line bg-page px-2 py-px
+                                 text-[12px] font-extrabold text-muted">{withCredit.length}</span>
+              </div>
+              <p className="mb-2 text-[12.6px] text-muted">
+                Sent, and on somebody&rsquo;s desk. Flag one if it has to jump the queue.
+              </p>
               {withCredit.length === 0
-                ? <div className={SOFT}>Credit is not carrying anything of yours.</div>
+                ? <div className={SOFT}>We are not carrying anything of yours.</div>
                 : withCredit.map(({ deal, credit, stage }) => (
                   <Row key={deal.id}>
                     <Link href={`/deals/${deal.id}`} className="flex-1 font-semibold hover:underline">{deal.deal_name}</Link>
@@ -993,6 +1099,46 @@ export default function TodayPlan({
                   </Row>
                 ))}
             </Card>
+          )}
+
+          {/* WAITING ON YOUR CLIENT - 3 Dec 2026.
+            *
+            * The box that fixes the fault at the top of this file. A file his
+            * client is sitting on is not credit being slow, so it is counted
+            * here, with nobody from this office named on it, and it is counted
+            * nowhere else on the page. See lib/the-broker-morning.ts.
+            *
+            * RED AT A FORTNIGHT - Fabio's number, asked for and given: "2
+            * weeks". */}
+          {view === 'broker' && clientHas.length > 0 && (
+            <div className="mb-3 rounded-xl border border-chase-edge bg-card px-4 py-3.5">
+              <div className="mb-1 flex items-center gap-2">
+                <span className="text-[15.5px] font-bold tracking-[-.2px] text-ink">
+                  Waiting on your client
+                </span>
+                <span className="rounded-full border border-chase-edge bg-chase-bg px-2 py-px
+                                 text-[12px] font-extrabold text-chase">{clientHas.length}</span>
+              </div>
+              <p className="mb-2 text-[12.6px] text-muted">
+                Nobody here can move these. Only you can ask.
+              </p>
+              <WaitingOnYourClient rows={clientHas} />
+            </div>
+          )}
+
+          {/* AND THE LINE THAT REPLACED A WHOLE BOX. Everything "Where my
+            * deals are" was actually telling him, in a sentence, beside the
+            * page that does it properly. */}
+          {view === 'broker' && myBook.count > 0 && (
+            <p className="mb-3 px-1 text-[13.5px] text-muted">
+              <b className="text-ink">
+                {myBook.count} deal{myBook.count === 1 ? '' : 's'} open
+                {myBook.total > 0 ? `, ${shortMoney(myBook.total)}` : ''}.
+              </b>{' '}
+              <Link href="/deals" className="font-bold text-brand-ink hover:underline">
+                See them all on Deals &rarr;
+              </Link>
+            </p>
           )}
 
           {/* THREE ADMIN PANELS WENT FROM HERE ON 12 Nov 2026.
@@ -1017,9 +1163,18 @@ export default function TodayPlan({
             * person rather than floating as a list. A broker keeps theirs. */}
           {view === 'broker' && (
             <Card>
-              <div className={CAP}>
-                Yesterday on your deals
-                &nbsp;&mdash; written from what moved
+              {/* 3 Dec 2026: "What we did yesterday". The box is us reporting
+                  back to him, and the old title made it sound like a log he was
+                  supposed to keep. Fabio: "like the right hand side saying we
+                  did this yesrfay or completed this week kind of thning". */}
+              <div className="mb-1 flex items-center gap-2">
+                <span className="text-[15.5px] font-bold tracking-[-.2px] text-ink">
+                  What we did yesterday
+                </span>
+                {brokerYesterday.length > 0 && (
+                  <span className="rounded-full border border-done-edge bg-done-bg px-2 py-px
+                                   text-[12px] font-extrabold text-done">{brokerYesterday.length}</span>
+                )}
               </div>
               {brokerYesterday.length === 0
                 ? <div className={SOFT}>Nothing closed on {dayMonth(yesterdayDate)}.</div>
