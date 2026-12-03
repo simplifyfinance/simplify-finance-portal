@@ -24,11 +24,29 @@ import { askPatch, clearAskPatch, validateAsk } from '@/lib/a-slot-each'
 // being volume. So the flag opens one line and nothing is written until there
 // is something for the person doing the work to read.
 
+// IT IS A FLAG, NOT A TICK BOX - 3 Dec 2026.
+//
+// It was an 11px flag inside a 22px square with a border round it. Fabio, on
+// the admin Today: "the flag inside a box is confusing it looks like a tick
+// box." He is right - a square outline on the left of a row means one thing to
+// everybody, and it is not "this one is urgent".
+//
+// So the box is gone. The flag itself got bigger, it is drawn in outline while
+// nobody has set it, and it fills in red the moment somebody does. Red is the
+// only colour on it, and it only appears when the flag is actually on - which
+// is the rule the whole portal is built on.
 const FLAG = (
-  <svg viewBox="0 0 24 24" className="h-[11px] w-[11px] block" aria-hidden>
+  <svg viewBox="0 0 24 24" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"
+       className="h-[17px] w-[17px] block" aria-hidden>
     <path d="M5 22V3m0 0h12l-2.5 4L17 11H5" />
   </svg>
 )
+
+// THE FLAG, UNBOXED. One set of classes, shared by the pressable flag and by
+// the one Catherine sees and cannot press, so the two can never drift apart.
+const BARE = 'grid h-[22px] w-[19px] flex-none place-items-center'
+const SET = 'fill-chase stroke-chase'
+const UNSET = 'fill-none stroke-faint hover:stroke-ink'
 
 export default function FlagItUrgent({
   dealId, dealName, flag, myKey, mine = false, alreadyOn = null, onDone,
@@ -60,9 +78,7 @@ export default function FlagItUrgent({
   if (!myKey) {
     if (!flag) return null
     return (
-      <span title={`${flag.by} — ${flag.why}`}
-        className="grid h-[22px] w-[22px] flex-none place-items-center rounded-[6px]
-                   border border-chase-edge bg-chase-bg fill-chase stroke-chase">
+      <span title={`${flag.by} — ${flag.why}`} className={`${BARE} ${SET}`}>
         {FLAG}
       </span>
     )
@@ -104,9 +120,7 @@ export default function FlagItUrgent({
     return (
       <button type="button" onClick={() => setOpen(true)}
         title={flag ? `${flag.by} — ${flag.why}` : 'Mark this one urgent'}
-        className={`grid h-[22px] w-[22px] flex-none place-items-center rounded-[6px] border
-          ${flag ? 'border-chase-edge bg-chase-bg fill-chase stroke-chase'
-                 : 'border-field-line bg-card fill-none stroke-faint hover:border-ink hover:stroke-ink'}`}>
+        className={`${BARE} ${flag ? SET : UNSET}`}>
         {FLAG}
       </button>
     )

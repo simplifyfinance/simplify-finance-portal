@@ -3,6 +3,7 @@ import { threeDays } from '@/lib/the-credit-day'
 import { askOn } from '@/lib/a-slot-each'
 import { stillCredits } from '@/lib/credits-open-files'
 import { brokerKey as bk } from '@/lib/broker-key'
+import { brokerColourMap } from '@/lib/board-settings'
 import { createSupabaseServer } from '@/lib/supabase-server'
 import { realDealsOnly, REAL_DEALS_OR } from '@/lib/test-deal'
 import { LIGHT_SELECT, HEAVY_SELECT, whoNeedsTheDetail, withTheDetail }
@@ -212,7 +213,7 @@ export default async function Dashboard(
     .from('settings').select('week_tab').eq('id', 'singleton').maybeSingle()
   const weekTab = (oneSetting as any)?.week_tab || null
 
-  const { data: brokerRows } = await supabase.from('brokers').select('broker_key, name, team')
+  const { data: brokerRows } = await supabase.from('brokers').select('broker_key, name, team, colour')
   // WHAT THE BUSINESS IS AIMING AT THIS WEEK. One row, beside the brands.
   const { data: settingsRow } = await supabase.from('settings')
     .select('week_target').eq('id', 'singleton').maybeSingle()
@@ -223,6 +224,15 @@ export default async function Dashboard(
     const n = String(b.name || '').trim()
     if (k && n) brokerNames[k] = n
   }
+  // WHOSE FILE IS IT, ON THE CREDIT LIST - 3 Dec 2026.
+  //
+  // Katie's and Mel's rows have always said the client and the stage, and never
+  // said which broker the file belongs to. Fabio: "how we can idnetify on credit
+  // list whos the broker on file". So the broker's name goes on the row, in the
+  // colour that broker already wears on the Deals board - brokerColourMap reads
+  // the same brokers.colour the board reads, so there is one colour per broker
+  // in the whole portal and not a second one invented here.
+  const brokerColours = brokerColourMap((brokerRows || []) as any[])
 
   // HAS EACH BROKER BEEN THROUGH HIS WEEK.
   //
@@ -468,6 +478,9 @@ export default async function Dashboard(
           id: String(d.id),
           deal_name: d.deal_name,
           where: whereItIs(d),
+          // The key, not the name. The component turns it into a name and a
+          // colour, so a broker renamed in Settings is renamed everywhere at once.
+          broker: bk(d.assigned_broker) || '',
         })),
     }
   })
@@ -635,6 +648,8 @@ export default async function Dashboard(
           history={planHistory}
           myKey={brokerKey ? bk(brokerKey) : ''}
           myAsk={myAsk}
+          brokerNames={brokerNames}
+          brokerColours={brokerColours}
         />
         {/* THE SECOND CHAPTER. 17 Nov 2026, Fabio: "the black bar for
           * settlements and all the boxes for settlements under it."

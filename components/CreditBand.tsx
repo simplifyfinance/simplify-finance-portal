@@ -46,7 +46,8 @@ const DIM = 'text-[11px] text-[#9A948C]'
 // nobody reads it. One person a band, three days across, is three glances down
 // the page - and a day column is wide enough for a name.
 export default function CreditBand({ team, me, days, plansByDay, history = {},
-                                    myKey = '', myAsk = null }: {
+                                    myKey = '', myAsk = null,
+                                    brokerNames = {}, brokerColours = {} }: {
   team: Array<CreditPerson & { plan?: any; yesterdayPlan?: any; openDeals?: any[]
                                onLeave?: boolean
                                flags?: Record<string, { by: string; why: string }> }>
@@ -62,6 +63,10 @@ export default function CreditBand({ team, me, days, plansByDay, history = {},
   myKey?: string
   /** Which deal the viewer's one slot is on today, wherever it is. */
   myAsk?: { id: string; name: string; why: string } | null
+  /** broker key -> their name, so a row can say whose file it is. 3 Dec 2026. */
+  brokerNames?: Record<string, string>
+  /** broker key -> their colour, the same one they wear on the Deals board. */
+  brokerColours?: Record<string, string>
 }) {
   const s = creditMorning(team)
   const now = new Date()
@@ -217,6 +222,8 @@ export default function CreditBand({ team, me, days, plansByDay, history = {},
                     flags={t.flags || {}}
                     myKey={myKey}
                     myAsk={myAsk}
+                    brokerNames={brokerNames}
+                    brokerColours={brokerColours}
                     onDone={() => router.refresh()}
                   />
                 </div>

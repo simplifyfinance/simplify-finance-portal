@@ -7,6 +7,7 @@ import { trackingOf, markPatch, movedCount, type Mark } from '@/lib/the-credit-d
 import { dealMatches } from '@/lib/deal-search'
 import { moveWords } from '@/lib/the-credit-morning'
 import FlagItUrgent from '@/components/FlagItUrgent'
+import { brokerColour, chipStyle } from '@/lib/deal-labels'
 
 // MANAGEMENT SETS THE ORDER.
 //
@@ -24,10 +25,46 @@ import FlagItUrgent from '@/components/FlagItUrgent'
 // THE NOTE IS OPTIONAL. 14 Nov: "I think the option to tell them why, but I
 // don't want it to be obligatory." A reason turns an instruction into a
 // handover, so it is offered first and never demanded.
+// WHOSE FILE IS IT - 3 Dec 2026.
+//
+// Her rows have always said the client and the stage and never said which
+// broker the file belongs to. Fabio: "how we can idnetify on credit list whos
+// the broker on file." So when Katie needs an answer she had to open the file
+// to find out who to ring.
+//
+// IT IS THE BOARD'S COLOUR, NOT A NEW ONE. brokerColour() is what the Deals
+// board paints a card with, so a broker is the same colour here, there and
+// everywhere else. After a week nobody reads the name, they read the colour.
+//
+// FIRST NAME ONLY. The row is already carrying a tick, a flag, a stage, a move
+// menu and a take off - and there is only one Kylie.
+function BrokerChip({ k, names, colours }: {
+  k?: string
+  names: Record<string, string>
+  colours: Record<string, string>
+}) {
+  const key = String(k || '').trim().toLowerCase()
+  // NO KEY, NO CHIP. A file with no broker on it is a fact, and an empty grey
+  // box that says nothing is worse than the gap it fills.
+  if (!key) return null
+  const full = names[key] || key
+  const first = full.split(/\s+/)[0] || full
+  return (
+    // SOLID, NOT TINTED. Both lists sit on a wash - the Today column is pale
+  // blue and her other open files sit on the page colour - and an 8% tint laid
+  // over a wash mixes into a muddy band. See chipStyle() in lib/deal-labels.ts.
+  <span title={full} style={chipStyle(brokerColour(key, colours), true)}
+          className="flex-none rounded-[6px] border px-[6px] py-px text-[10.5px] font-extrabold">
+      {first}
+    </span>
+  )
+}
+
 const ARROW = 'rounded-[3px] border border-line bg-page px-[4px] py-[2px] text-[8px] leading-none text-faint'
 
 export default function SetHerOrder({ officerId, name, planDate, plan, deals, me, onDone,
-  others = [], framed = true, history = [], flags = {}, myKey = '', myAsk = null }: {
+  others = [], framed = true, history = [], flags = {}, myKey = '', myAsk = null,
+  brokerNames = {}, brokerColours = {} }: {
   officerId: string
   name: string
   /**
@@ -45,7 +82,7 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
   /** Her daily_plans row for this date, or null if she has none yet. */
   plan: any
   /** Her open deals, newest order irrelevant - this is what can be ordered. */
-  deals: Array<{ id: string; deal_name?: string; where?: string }>
+  deals: Array<{ id: string; deal_name?: string; where?: string; broker?: string }>
   me: { id?: any; name?: any }
   onDone: () => void
   /** The other assessors, so a file can be handed over from the row it is on.
@@ -67,6 +104,10 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
   myKey?: string
   /** The deal the viewer's one slot is on today, wherever it is. */
   myAsk?: { id: string; name: string; why: string } | null
+  /** broker key -> their name, for the chip on the row. 3 Dec 2026. */
+  brokerNames?: Record<string, string>
+  /** broker key -> their colour, the same one the Deals board uses. */
+  brokerColours?: Record<string, string>
 }) {
   const supabase = createSupabaseBrowser()
   const [marks, setMarks] = useState<Record<string, Mark>>(trackingOf(plan))
@@ -200,6 +241,7 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
               without having to scroll. Five is a normal day."
               So the moves fold into one menu. A fourth assessor costs the row
               nothing, and the name keeps the width. */}
+          <BrokerChip k={(d as any).broker} names={brokerNames} colours={brokerColours} />
           <span className="min-w-0 flex-1">
             <span className={`block truncate font-semibold ${
               marks[String(d.id)] === 'done' ? 'text-faint line-through' : ''}`}
@@ -295,6 +337,7 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
                 flag={flags[String(d.id)] || null} myKey={myKey}
                 mine={Boolean(myAsk && String(myAsk.id) === String(d.id))}
                 alreadyOn={myAsk} onDone={onDone} />
+              <BrokerChip k={(d as any).broker} names={brokerNames} colours={brokerColours} />
               <button type="button" onClick={() => setIds(x => putOn(x, d.id))}
                       className="flex min-w-0 flex-1 items-center gap-2 text-left">
                 <span className={`flex-1 ${framed ? 'truncate' : ''}`}>{d.deal_name}</span>

@@ -120,3 +120,79 @@ describe('and management can see whether she looked', () => {
     expect(RUN).toContain('border-chase-edge bg-chase-bg text-chase')
   })
 })
+
+// ---------------------------------------------------------------------------
+// WHOSE FILE IS IT, AND WHICH ONE IS URGENT - 3 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// Fabio, looking at Katie's three days on the admin Today: "the flag inside a
+// box is confusing it looks like a tick box", and "how we can idnetify on
+// credit list whos the broker on file".
+//
+// Two faults, one row. The flag was an 11px glyph inside a 22px bordered
+// square, which on the left of a list row is the universal sign for "tick this
+// off" - the opposite of what it means. And the row said the client and the
+// stage and never said whose file it was, so finding out who to ring meant
+// opening the file.
+describe('the row says who, and the flag looks like a flag', () => {
+  const FLAG = readFileSync('components/FlagItUrgent.tsx', 'utf8')
+
+  // THE BOX IS GONE. Not restyled - gone. A border and a background on a 22px
+  // square is the tick box, whatever is drawn inside it.
+  it('draws the flag with no box around it', () => {
+    expect(FLAG).toContain('const BARE =')
+    expect(FLAG, 'a rounded bordered square is a tick box')
+      .not.toContain('place-items-center rounded-[6px]')
+    // The box was a border and a wash on a 22px square. Both are gone from the
+    // flag itself - the strings below still appear further down the file, on
+    // the "why this one first" input, which is a field and should look like one.
+    expect(FLAG).toContain('grid h-[22px] w-[19px] flex-none place-items-center')
+    expect(FLAG).not.toContain('w-[22px] flex-none place-items-center')
+    expect(FLAG).not.toContain('bg-chase-bg fill-chase')
+  })
+
+  // AND IT IS BIGGER, because it is now the only thing carrying the meaning.
+  it('at 17px, not 11px', () => {
+    expect(FLAG).toContain('h-[17px] w-[17px]')
+    expect(FLAG).not.toContain('h-[11px] w-[11px]')
+  })
+
+  // RED ONLY WHEN IT IS ON. The house rule, on the smallest thing on the page:
+  // outline while nobody has asked, filled red the moment somebody has.
+  it('outlined until somebody sets it, then filled red', () => {
+    expect(FLAG).toContain("fill-none stroke-faint")
+    expect(FLAG).toContain("fill-chase stroke-chase")
+  })
+
+  // THE BROKER, ON BOTH LISTS. Her order and her other open files - a chip on
+  // one and not the other is the same question asked twice.
+  it('puts the broker on her order AND on her other open files', () => {
+    expect(SET).toContain('function BrokerChip(')
+    expect(SET.match(/<BrokerChip/g) || []).toHaveLength(2)
+  })
+
+  // ONE COLOUR PER BROKER IN THE WHOLE PORTAL. brokerColour() is what the
+  // Deals board paints a card with. A second scheme invented here would mean
+  // Mark is blue on one screen and green on the next.
+  it('in the colour that broker already wears on the Deals board', () => {
+    expect(SET).toContain("from '@/lib/deal-labels'")
+    expect(SET).toContain('brokerColour(key, colours)')
+    expect(PAGE).toContain('brokerColourMap(')
+    expect(PAGE, 'the override lives on the broker row, beside the name')
+      .toContain('broker_key, name, team, colour')
+  })
+
+  // THE KEY TRAVELS, NOT THE NAME. A broker renamed in Settings is renamed on
+  // these rows at the same moment, because the row never stored the name.
+  it('carrying the key down from the page, not a name', () => {
+    expect(PAGE).toContain('broker: bk(d.assigned_broker)')
+    expect(PAGE).toContain('brokerColours={brokerColours}')
+    expect(BAND).toContain('brokerColours={brokerColours}')
+  })
+
+  // A FILE WITH NO BROKER DRAWS NOTHING. An empty grey chip is worse than the
+  // gap it fills.
+  it('and draws nothing at all when the file has no broker', () => {
+    expect(SET).toContain('if (!key) return null')
+  })
+})
