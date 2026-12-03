@@ -1,5 +1,6 @@
 'use client'
 import { everyRow } from '@/lib/the-whole-book'
+import { CHARITY_FALLBACK, tally, money } from '@/lib/review-for-good'
 import SettlementSettingsPane from '@/components/SettlementSettingsPane'
 import { SETTINGS_PANES } from '@/lib/settings-panes'
 import SomethingWrongList from '@/components/SomethingWrongList'
@@ -213,6 +214,14 @@ export default function SettingsPage() {
   const [userProfiles, setUserProfiles] = useState<UserProfile[]>([])
   const [creditTeamError, setCreditTeamError] = useState('')
 
+  // REVIEW FOR GOOD. 3 Dec 2026. The charities and the two review sites are
+  // settings rather than code, so swapping a charity or adding a brand's Google
+  // listing is a Tuesday afternoon and not a ship.
+  const [reviewCounterPublic, setReviewCounterPublic] = useState(false)
+  const [reviewCharities, setReviewCharities] = useState<any[]>(CHARITY_FALLBACK as any[])
+  const [reviewLinks, setReviewLinks] = useState<any>({})
+  const [reviewTally, setReviewTally] = useState<{ people: number; cents: number } | null>(null)
+
   useEffect(() => {
     async function load() {
       const { data } = await supabase.from('settings').select('*').eq('id', 'singleton').single()
@@ -232,7 +241,22 @@ export default function SettingsPage() {
         // docs/compliance-allocation.sql has not been run. The line below just
         // does not appear.
       }
+      // WHAT THE TICKBOX IS DECIDING ABOUT. The number sits next to the switch
+      // so nobody has to go and find it before choosing whether to show it.
+      try {
+        const { rows } = await everyRow<any>((from, to) => supabase.from('reviews')
+          .select('reviewed_at, donation_cents').not('reviewed_at', 'is', null)
+          .order('id').range(from, to))
+        const t = tally(rows as any[])
+        setReviewTally({ people: t.people, cents: t.cents })
+      } catch {
+        // docs/review-for-good.sql has not been run. The line just does not appear.
+      }
       if (data) {
+        if (data.review_counter_public === true) setReviewCounterPublic(true)
+        if (Array.isArray(data.review_charities) && data.review_charities.length)
+          setReviewCharities(data.review_charities)
+        if (data.review_links) setReviewLinks(data.review_links)
         if (data.brands?.length) setBrands(data.brands)
         if (data.brokers?.length) setBrokers(data.brokers)
         if (data.wealth_desk_link) setWealthDeskLink(data.wealth_desk_link)
@@ -354,6 +378,9 @@ export default function SettingsPage() {
       lo_style_notes: loStyleNotes,
       statement_rules: statementRules,
       statement_payer_rules: payerRules,
+      review_counter_public: reviewCounterPublic,
+      review_charities: reviewCharities,
+      review_links: reviewLinks,
       updated_at: new Date().toISOString()
     }
     if (dealBoard) patch.deal_board = dealBoard
@@ -370,7 +397,8 @@ export default function SettingsPage() {
     // So: try it whole, and if the database rejects a column by name, save
     // everything else and say plainly which part did not go.
     const DEFERRED = ['docs_file_notification_user_id', 'docs_request_notification_user_id', 'docs_delay_minutes',
-      'compliance_issued_notification_user_id', 'compliance_issued_backup_user_id', 'compliance_daily_cap']
+      'compliance_issued_notification_user_id', 'compliance_issued_backup_user_id', 'compliance_daily_cap',
+      'review_counter_public', 'review_charities', 'review_links']
     const missing = error ? DEFERRED.filter(c => (error!.message || '').includes(c)) : []
     if (missing.length) {
       const rest: any = { ...patch }
@@ -810,6 +838,92 @@ export default function SettingsPage() {
       )}
       {pane === 'ai' && (
       <section className="mb-10">
+        <h2 className="text-[10px] font-semibold text-faint uppercase tracking-[0.09em] mb-4 flex items-center gap-2"><span className="w-[5px] h-[5px] rounded-full bg-info inline-block shrink-0" />Review for Good</h2>
+        <div className="mb-10 space-y-5">
+          {/* THE RUNNING TOTAL IS OFF UNTIL IT IS WORTH SHOWING.
+              Fabio, 3 Dec: "I want the donations to be meaningful enough to then
+              start obviously promoting how much we have donated." The tally runs
+              from day one either way, so turning it on later costs nothing - and
+              the number is printed beside the switch so the decision is made
+              with the fact in front of you. */}
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input type="checkbox" checked={reviewCounterPublic} className="mt-[3px]"
+              onChange={e => setReviewCounterPublic(e.target.checked)} />
+            <span>
+              <span className="block text-[13px] font-semibold text-ink">
+                Show the running total on the review page
+              </span>
+              <span className="block text-[12px] text-muted mt-0.5">
+                {reviewTally
+                  ? reviewTally.people === 0
+                    ? 'Nothing to show yet \u2014 no reviews have come back.'
+                    : `Currently ${reviewTally.people} ${reviewTally.people === 1 ? 'client' : 'clients'}, ${money(reviewTally.cents)}.`
+                  : 'The count is not available right now.'}
+                {' '}Off by default. Clients never see it until this is ticked.
+              </span>
+            </span>
+          </label>
+
+          <div>
+            <p className="text-[11px] font-semibold text-muted uppercase tracking-[0.08em] mb-2">
+              The charities a client chooses between
+            </p>
+            {reviewCharities.map((c: any, i: number) => (
+              <div key={i} className="grid gap-2 mb-3 md:grid-cols-[1fr_1fr] items-start">
+                <input value={c?.name || ''} placeholder="Name, as the client reads it"
+                  className="w-full rounded-lg border border-field px-3 py-2 text-[12.8px] bg-card text-ink"
+                  onChange={e => setReviewCharities(reviewCharities.map((x: any, j: number) =>
+                    j === i ? { ...x, name: e.target.value } : x))} />
+                <input value={c?.learnUrl || ''} placeholder="Link to read about them"
+                  className="w-full rounded-lg border border-field px-3 py-2 text-[12.8px] bg-card text-ink"
+                  onChange={e => setReviewCharities(reviewCharities.map((x: any, j: number) =>
+                    j === i ? { ...x, learnUrl: e.target.value } : x))} />
+                <input value={c?.line || ''} placeholder="One line about what they do"
+                  className="w-full rounded-lg border border-field px-3 py-2 text-[12.8px] bg-card text-ink md:col-span-2"
+                  onChange={e => setReviewCharities(reviewCharities.map((x: any, j: number) =>
+                    j === i ? { ...x, line: e.target.value } : x))} />
+              </div>
+            ))}
+            <p className="text-[11.5px] text-faint">
+              One line each, not a paragraph. A page that explains a charity properly is a page
+              nobody finishes.
+            </p>
+          </div>
+
+          <div>
+            <p className="text-[11px] font-semibold text-muted uppercase tracking-[0.08em] mb-2">
+              Where a happy client is sent
+            </p>
+            {(brands || []).map((b: any) => {
+              const id = String(b?.id || '').toLowerCase()
+              const one = reviewLinks?.[id] || {}
+              const set = (k: string, v: string) =>
+                setReviewLinks({ ...reviewLinks, [id]: { ...one, [k]: v } })
+              return (
+                <div key={id} className="mb-3">
+                  <p className="text-[12px] font-semibold text-ink mb-1.5">{b?.name || id}</p>
+                  <div className="grid gap-2 md:grid-cols-2">
+                    <input value={one.google || ''} placeholder="Google review link"
+                      className="w-full rounded-lg border border-field px-3 py-2 text-[12.8px] bg-card text-ink"
+                      onChange={e => set('google', e.target.value)} />
+                    <input value={one.productreview || ''} placeholder="ProductReview write-review link"
+                      className="w-full rounded-lg border border-field px-3 py-2 text-[12.8px] bg-card text-ink"
+                      onChange={e => set('productreview', e.target.value)} />
+                  </div>
+                </div>
+              )
+            })}
+            {/* A BUTTON WITH NOWHERE TO GO IS NOT DRAWN. A brand with no link
+                here simply does not show that button on the thank-you screen,
+                rather than sending a client to a dead page. */}
+            <p className="text-[11.5px] text-faint">
+              A brand with no link here shows no button for it. Google first, always &mdash; it
+              is the one that brings you clients. ProductReview is the door for the half with no
+              Gmail.
+            </p>
+          </div>
+        </div>
+
         <h2 className="text-[10px] font-semibold text-faint uppercase tracking-[0.09em] mb-4 flex items-center gap-2"><span className="w-[5px] h-[5px] rounded-full bg-info inline-block shrink-0" />AI expenses</h2>
         <AiExpenses />
       </section>

@@ -24,6 +24,10 @@ const TO_A_CLIENT: Record<string, string> = {
   // THE SEVEN DAY REMINDER. Same client, same deal, same link - so it files
   // itself in SalesTrekker like the first one did.
   'app/api/chase-clients/route.ts': 'the reminder about documents still to send',
+  // REVIEW FOR GOOD. 3 Dec 2026. A client is asked how we did, and whatever
+  // they say we donate $25. It goes to the client about their own deal, so it
+  // files itself on the card like every other letter they receive.
+  'app/api/send-review-request/route.ts': 'the Review for Good ask, at formal approval and at settlement',
 }
 
 // Sends mail, but not to a client about a deal. Each one needs a reason.

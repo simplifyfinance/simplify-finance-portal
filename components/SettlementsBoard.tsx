@@ -1,8 +1,10 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { amountOf } from '@/lib/deal-phase'
 import { chipsFor, chipStyle, dealTitle } from '@/lib/deal-labels'
+import { createSupabaseBrowser } from '@/lib/supabase-browser'
+import { dueForAsk, type ReviewRow } from '@/lib/review-for-good'
 import { creditColour, cardSkin, AGREED } from '@/lib/who-in-credit-owns-it'
 import { readyToPush } from '@/lib/the-board-columns'
 import { isOverdue, daysOnStep } from '@/lib/the-seven-steps'
@@ -37,6 +39,54 @@ const compact = (n: number) => {
   return '$' + Math.round(n)
 }
 
+// REVIEW FOR GOOD, ON THE CARD. 3 Dec 2026.
+//
+// One chip, nothing more: either it is asking to be dealt with or it says it is
+// done. Same card, same height, same layout as every other card on the board -
+// Fabio, 2 Dec: "the deal cards look and feel are the same as our deal cards
+// dont deviate on the layout".
+//
+// THE "NOT ASKED" CHIP DISAPPEARS AFTER A FORTNIGHT, through the same
+// dueForAsk() the morning email uses. A chip that sits there forever stops
+// being read, and the deal has moved on.
+function useReviewChips(deals: any[]): Record<string, 'asked' | 'reviewed'> {
+  const [rows, setRows] = useState<ReviewRow[]>([])
+  const ids = useMemo(() => (deals || []).map(d => String(d?.id)).filter(Boolean), [deals])
+  const key = ids.join(',')
+
+  useEffect(() => {
+    let alive = true
+    if (!ids.length) { setRows([]); return }
+    void (async () => {
+      const supabase = createSupabaseBrowser()
+      const { data, error } = await supabase.from('reviews')
+        .select('deal_id, applicant_email, stage, reviewed_at').in('deal_id', ids)
+      // A read that failed draws no chips at all. "Not asked" over a list we
+      // could not look at is a worse lie than saying nothing.
+      if (alive && !error) setRows((data || []) as ReviewRow[])
+    })()
+    return () => { alive = false }
+  }, [key])
+
+  return useMemo(() => {
+    const byDeal: Record<string, ReviewRow[]> = {}
+    for (const r of rows) {
+      const k = String(r.deal_id || '')
+      ;(byDeal[k] = byDeal[k] || []).push(r)
+    }
+    const out: Record<string, 'asked' | 'reviewed'> = {}
+    for (const d of deals || []) {
+      const k = String(d?.id)
+      if ((byDeal[k] || []).some(r => r.reviewed_at)) out[k] = 'reviewed'
+    }
+    for (const due of dueForAsk(deals || [], byDeal)) {
+      const k = String(due.deal?.id)
+      if (!out[k]) out[k] = 'asked'
+    }
+    return out
+  }, [rows, deals])
+}
+
 export default function SettlementsBoard({ deals, colours, onSaved }: {
   deals: any[]
   colours?: { type?: any; use?: any }
@@ -45,6 +95,7 @@ export default function SettlementsBoard({ deals, colours, onSaved }: {
   const router = useRouter()
   const settings = useSettlementSettings()
   const [peeking, setPeeking] = useState<{ id: string; col: string } | null>(null)
+  const reviewChips = useReviewChips(deals)
   const cols = useMemo(() => columnsOf(deals), [deals])
   const hidden = useMemo(() => finishedAndHidden(deals), [deals])
 
@@ -85,6 +136,7 @@ export default function SettlementsBoard({ deals, colours, onSaved }: {
 
                 {c.cards.map(d => (
                   <Card key={d.id} d={d} colours={colours} chase={settings.chase}
+                    review={reviewChips[String(d.id)]}
                     onOpen={() => router.push(`/deals/${d.id}`)}
                     onPeek={() => setPeeking({ id: d.id, col: c.key })} />
                 ))}
@@ -123,10 +175,11 @@ export default function SettlementsBoard({ deals, colours, onSaved }: {
   )
 }
 
-function Card({ d, colours, chase, onOpen, onPeek }: {
+function Card({ d, colours, chase, review, onOpen, onPeek }: {
   d: any
   colours?: { type?: any; use?: any }
   chase: any
+  review?: 'asked' | 'reviewed'
   onOpen: () => void
   onPeek: () => void
 }) {
@@ -179,6 +232,15 @@ function Card({ d, colours, chase, onOpen, onPeek }: {
                 className="max-w-full truncate text-[9px] font-bold tracking-[.04em] uppercase rounded px-1.5 py-[2px] border"
                 style={chipStyle(c.colour)}>{c.label}</span>
         ))}
+        {review && (
+          <span title={review === 'reviewed' ? 'A review has come back' : 'Nobody has been asked for a review yet'}
+                className={`max-w-full truncate text-[9px] font-bold tracking-[.04em] uppercase rounded px-1.5 py-[2px] border ${
+                  review === 'reviewed'
+                    ? 'text-done bg-done-bg border-done-edge'
+                    : 'text-info bg-info-bg border-info-edge'}`}>
+            {review === 'reviewed' ? 'Reviewed' : 'Review not asked'}
+          </span>
+        )}
       </div>
 
       {/* RED ONLY WHERE IT MEANS SOMETHING - past the chase time for this step,

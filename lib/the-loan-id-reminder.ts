@@ -80,3 +80,20 @@ export function subjectFor(list: Waiting[]): string {
     ? '1 deal waiting on a Loan ID'
     : `${n} deals waiting on a Loan ID`
 }
+
+// ---------------------------------------------------------------------------
+// THE REVIEWS JOIN THIS EMAIL RATHER THAN STARTING ANOTHER ONE
+// ---------------------------------------------------------------------------
+//
+// 3 Dec 2026. Settlements already get one email a morning about loan IDs. A
+// second daily email is a second thing to ignore, so Review for Good goes in
+// the same one - its own groups, under the loan IDs.
+
+/** "This morning: 2 loan IDs, 3 reviews to ask for". Only the halves that have
+ *  something in them, because "0 reviews to ask for" is noise. */
+export function morningSubject(loanIds: number, reviews: number): string {
+  const parts: string[] = []
+  if (loanIds > 0) parts.push(`${loanIds} loan ID${loanIds === 1 ? '' : 's'}`)
+  if (reviews > 0) parts.push(`${reviews} review${reviews === 1 ? '' : 's'} to ask for`)
+  return parts.length ? `This morning: ${parts.join(', ')}` : 'This morning'
+}

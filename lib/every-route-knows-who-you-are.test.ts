@@ -39,6 +39,12 @@ const ALLOWED: Record<string, string> = {
   // member to look up; onlyTheScheduler() is what stands in its place, and the
   // route reads deals and writes nothing at all.
   'chase-loan-ids': 'run by the clock, not a person - guarded by onlyTheScheduler() instead',
+  // THE SAME DECISION AGAIN - 3 Dec 2026. The monthly Review for Good tally,
+  // emailed to Fabio so he can make one transfer. Called by the clock, so there
+  // is no staff member to look up; onlyTheScheduler() stands in its place. It
+  // reads reviews, writes nothing at all, and sends no client words or
+  // addresses - see lib/the-donation-run.test.ts.
+  'donation-run': 'run by the clock, not a person - guarded by onlyTheScheduler() instead',
 }
 
 function routes(dir: string, prefix = ''): string[] {

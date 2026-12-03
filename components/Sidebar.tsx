@@ -3,7 +3,7 @@ import { SETTINGS_PANES } from '@/lib/settings-panes'
 import { LENDER_PANES } from '@/lib/lender-panes'
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { LayoutDashboard, Briefcase, Users, Building2, UserPlus, Settings, LogOut, BarChart3, Percent, TrendingUp, CalendarCheck, Mail, BookOpen, Contact, ClipboardList } from "lucide-react"
+import { LayoutDashboard, Briefcase, Users, Building2, UserPlus, Settings, LogOut, BarChart3, Percent, TrendingUp, CalendarCheck, Mail, BookOpen, Contact, ClipboardList, Star } from "lucide-react"
 import { useEffect, useState } from "react"
 import { createSupabaseBrowser } from "@/lib/supabase-browser"
 import { can, roleLabel as formatRoleLabel } from '@/lib/permissions'
@@ -41,6 +41,11 @@ const nav = [
   // Teams channel, except nobody types in it. See lib/who-brought-us-this.ts.
   { label: "Lodged and settled", href: "/lodgements", icon: ClipboardList },
   { label: "Settlements", href: "/settlements", icon: CalendarCheck, settlementsOnly: true },
+  // REVIEW FOR GOOD. 3 Dec 2026. Not settlementsOnly - a broker belongs here,
+  // they just see their own. That is a policy on the table rather than a filter
+  // on a screen, so the list is the same shape for everybody and the database
+  // decides what is in it. See docs/review-for-good.sql.
+  { label: "Reviews", href: "/reviews", icon: Star },
   { label: "Clients", href: "/clients", icon: Users },
   { label: "Lender library", href: "/lenders", icon: Building2 },
   { label: "Templates", href: "/templates", icon: Mail },

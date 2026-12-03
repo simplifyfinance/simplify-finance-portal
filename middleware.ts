@@ -37,13 +37,15 @@ export async function middleware(request: NextRequest) {
   // a past client has no login, and without this they are redirected to the
   // portal sign-in screen instead of seeing their next steps.
   // /answers IS THE FOURTH CLIENT PAGE. 27 Oct 2026.
+  // /review IS THE FIFTH. 3 Dec 2026 - Review for Good. Same rule, same reason:
+  // the person opening it has never had a login and never will.
   //
   // Leaving it off this line is the whole of the 23 Sep bug: the page works,
   // the link works, and every client who opens it is sent to a login screen
   // they can never get past. Nobody here would see it, because we are always
   // signed in. lib/the-client-pages-work-logged-out.test.ts fails the ship if
   // any of these four stops being public.
-  if (pathname.startsWith('/proceed') || pathname.startsWith('/ready') || pathname.startsWith('/opportunity') || pathname.startsWith('/answers') || pathname.startsWith('/login') || pathname.startsWith('/reset-password')) {
+  if (pathname.startsWith('/proceed') || pathname.startsWith('/ready') || pathname.startsWith('/opportunity') || pathname.startsWith('/answers') || pathname.startsWith('/review') || pathname.startsWith('/login') || pathname.startsWith('/reset-password')) {
     return supabaseResponse
   }
 
@@ -56,7 +58,7 @@ export async function middleware(request: NextRequest) {
   // order to be told something the next six lines never used.
   //
   // THE CLIENT PAGES HAVE NO SESSION BY DEFINITION. /ready, /answers,
-  // /proceed and /opportunity are opened by people who have never signed in
+  // /proceed, /opportunity and /review are opened by people who have never signed in
   // and never will. Asking who they are, across two oceans, to then not look
   // at the answer, is the kind of cost that never shows up as an error.
   //

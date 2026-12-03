@@ -40,6 +40,7 @@ const CLIENT_PAGES = [
   ['app', 'ready', '[token]', 'page.tsx'],
   ['app', 'opportunity', '[token]', 'page.tsx'],
   ['app', 'answers', '[token]', 'page.tsx'],
+  ['app', 'review', '[token]', 'page.tsx'],
 ]
 
 // THE FOURTH PAGE, 27 Oct 2026.
@@ -80,6 +81,63 @@ describe('the answers page', () => {
   })
 })
 
+// THE FIFTH PAGE, 3 Dec 2026. Review for Good. The same two rules, and the same
+// reason they are two: a page that reads fine and then cannot save is the half
+// of the September bug that got missed the first time.
+describe('the review page', () => {
+  const flow = () => read('lib', 'review-flow.ts')
+
+  it('reads with the key that does not need a login', () => {
+    expect(flow()).toContain('createSupabaseAdmin()')
+    expect(flow(), 'the review page reads as the visitor').not.toContain('createSupabaseServer')
+  })
+
+  it('and SAVES with it too', () => {
+    const s = flow()
+    const save = s.slice(s.indexOf('export async function saveReview'))
+    expect(save).toContain('createSupabaseAdmin()')
+  })
+
+  it('reads three columns off the row and never opens the deal', () => {
+    // The admin key ignores row level security, so the SELECT is the only thing
+    // deciding what somebody holding a link could see. Everything else the page
+    // draws is inside the signed token.
+    const s = flow()
+    for (const forbidden of ['fact_find_data', 'bc_data', 'lo_data', 'compliance_data',
+                             'internal_notes']) {
+      expect(s, `the review page must never read ${forbidden}`).not.toContain(forbidden)
+    }
+  })
+
+  it('the write does not hang off the link', () => {
+    // A mail scanner following the link on its way to the inbox must not record
+    // a review nobody left.
+    const page = read('app', 'review', '[token]', 'page.tsx')
+    expect(page).toContain('loadReview(token)')
+    expect(page).not.toContain('saveReview(')
+  })
+
+  it('a link that is already answered cannot be answered again', () => {
+    // One use, decided by the row and not by the link. A signed token says the
+    // same thing forever; only the database can say "that is done".
+    const s = flow()
+    const save = s.slice(s.indexOf('export async function saveReview'))
+    expect(save).toContain(".is('reviewed_at', null)")
+    expect(save).toContain('checkedWrite(')
+  })
+
+  it('a charity typed by a browser is checked against the ones we offer', () => {
+    const s = flow()
+    const save = s.slice(s.indexOf('export async function saveReview'))
+    expect(save).toContain('charitiesFrom(settings).find')
+  })
+
+  it('a missing row is a 404, not a blank greeting', () => {
+    expect(flow()).toMatch(/if \(error \|\| !row\) return \{ ok: false \}/)
+    expect(read('app', 'review', '[token]', 'page.tsx')).toContain('notFound()')
+  })
+})
+
 describe('a client with no login can actually use the page', () => {
   it('the deal is not read as the visitor', () => {
     // createSupabaseServer() is the visitor's own session. On these pages the
@@ -110,7 +168,7 @@ describe('a client with no login can actually use the page', () => {
 
   it('the middleware still lets them through without a login', () => {
     const mw = read('middleware.ts')
-    for (const path of ['/proceed', '/ready', '/opportunity', '/answers']) {
+    for (const path of ['/proceed', '/ready', '/opportunity', '/answers', '/review']) {
       expect(mw, `${path} is no longer public`).toContain(`pathname.startsWith('${path}')`)
     }
   })

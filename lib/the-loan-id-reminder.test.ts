@@ -109,7 +109,10 @@ describe('the email and the job', () => {
   })
 
   it('nothing waiting means no email at all', () => {
-    expect(JOB).toContain('if (waiting.length === 0)')
+    // 3 Dec 2026: Review for Good joined this email, so a quiet morning is now
+    // "nothing on either half". The rule is unchanged - a daily email that is
+    // usually empty is a daily email nobody opens.
+    expect(JOB).toContain('if (waiting.length === 0 && due.length === 0)')
     expect(JOB).toContain('sent: false')
   })
 

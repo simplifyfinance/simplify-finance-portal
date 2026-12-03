@@ -29,6 +29,7 @@ import ClientAgreed from '@/components/ClientAgreed'
 import DealProgress, { currentStage } from './DealProgress'
 import DealSettlement from './DealSettlement'
 import DealSettlementPanel from './DealSettlementPanel'
+import ReviewForGood from '@/components/ReviewForGood'
 import TheDealTrail from '@/components/TheDealTrail'
 import OfferAccepted from '@/components/OfferAccepted'
 import DealCommission from './DealCommission'
@@ -912,6 +913,13 @@ export default function DealPageClient({ deal, initialStage, userRole }: { deal:
               lodgement. 26 Nov 2026, see components/TheDealTrail.tsx. */}
           <TheDealTrail deal={dealData} me={me}
             onUpdated={(patch) => setDealData((prev: any) => ({ ...prev, ...patch }))} />
+          {/* REVIEW FOR GOOD. Written ONCE, outside every condition, the way
+              the rule above demands - and it is one panel rather than two. At
+              formal approval it offers to ask; once the deal has settled it
+              shows what came back the first time and offers to ask again. A
+              deal that has not reached formal draws nothing at all.
+              3 Dec 2026, see components/ReviewForGood.tsx. */}
+          <ReviewForGood deal={dealData} brokerName={brokerLabel(dealData.assigned_broker)} />
           <DealSettlementPanel deal={dealData} me={me} onUpdated={(patch) => setDealData((prev: any) => ({ ...prev, ...patch }))} />
           <DealCommission deal={dealData} />
         </div>

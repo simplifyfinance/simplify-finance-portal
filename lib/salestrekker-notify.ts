@@ -511,8 +511,13 @@ export async function notifyReadyForReview(params: {
 export async function notifyLoanIdsWaiting(params: {
   subject: string
   deals: { dealId: string; dealName: string; line: string; urgent: boolean }[]
+  // REVIEW FOR GOOD RIDES ALONG. 3 Dec 2026 - settlements already get one email
+  // a morning; a second daily email is a second thing to ignore. Each group
+  // names its deals, never a count, because a count is a thing somebody then
+  // has to go and investigate.
+  reviewGroups?: { heading: string; deals: { dealId: string; dealName: string; line: string }[] }[]
 }): Promise<SendResult> {
-  const { subject, deals } = params
+  const { subject, deals, reviewGroups } = params
 
   const rows = deals.map(d => {
     const edge = d.urgent ? '#F0D2CC' : '#EFEBE3'
@@ -527,11 +532,25 @@ export async function notifyLoanIdsWaiting(params: {
       </td></tr></table>`
   }).join('')
 
-  const html = `<p>Morning team,</p>
-    <p>These have settled and are still waiting on a Loan ID from the bank.</p>
+  const reviewHtml = (reviewGroups || []).filter(g => g.deals.length).map(g => `
+    <p style="font-family:Arial,sans-serif;font-size:13px;font-weight:700;margin:18px 0 7px"><span style="color:#1a1a1a;">${safeText(g.heading)}</span></p>
+    ${g.deals.map(d => `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px">
+      <tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #EFEBE3;border-radius:9px;padding:10px 13px">
+        <p style="font-family:Arial,sans-serif;font-size:13px;font-weight:600;margin:0"><span style="color:#1a1a1a;">${safeText(d.dealName)}</span></p>
+        <p style="font-family:Arial,sans-serif;font-size:12px;margin:3px 0 0"><span style="color:#77736C;">${safeText(d.line)}</span></p>
+        <p style="font-family:Arial,sans-serif;font-size:12px;margin:6px 0 0"><a href="${siteUrl()}/deals/${d.dealId}" style="color:#107EA8;font-weight:700;text-decoration:none">Open the deal &rarr;</a></p>
+      </td></tr></table>`).join('')}`).join('')
+
+  const loanIdHtml = deals.length ? `
+    <p style="font-family:Arial,sans-serif;font-size:13px;line-height:1.55;margin:0 0 9px"><span style="color:#1a1a1a;">These have settled and are still waiting on a Loan ID from the bank.</span></p>
     ${rows}
-    <p style="font-family:Arial,sans-serif;font-size:13px;line-height:1.55;margin:14px 0 16px"><span style="color:#666;">The boxes are on the deal card and on the Settlements screen &mdash; type the ID in and press Save. A deal comes off this list the next morning.</span></p>
-    <table cellpadding="0" cellspacing="0" border="0" style="margin:0"><tr>
+    <p style="font-family:Arial,sans-serif;font-size:12.5px;line-height:1.55;margin:10px 0 0"><span style="color:#666;">The boxes are on the deal card and on the Settlements screen &mdash; type the ID in and press Save.</span></p>` : ''
+
+  const html = `<p>Morning team,</p>
+    ${loanIdHtml}
+    ${reviewHtml}
+    ${reviewHtml ? '<p style="font-family:Arial,sans-serif;font-size:12.5px;line-height:1.55;margin:14px 0 0"><span style="color:#666;">Ring them, then press the button on the deal. If one of these is a client we would rather not ask, leave it &mdash; it drops off by itself.</span></p>' : ''}
+    <table cellpadding="0" cellspacing="0" border="0" style="margin:16px 0 0"><tr>
       <td bgcolor="#2DBEFF" style="background:#2DBEFF;border-radius:8px;padding:11px 20px">
         <a href="${siteUrl()}/settlements" style="color:#08252F;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none">Open the Settlements board &rarr;</a>
       </td>
@@ -694,4 +713,53 @@ export async function notifySentBack(params: {
     </tr></table>`
   return sendResendEmail(recipientEmail || 'info@simplifyfinance.com.au',
     `Rework — ${stageLabel} sent back on ${dealName}`, html)
+}
+
+/**
+ * THE MONTHLY DONATION RUN.
+ *
+ * 3 Dec 2026. Fabio: "I reckon it's an email to me, Fabio at Simplify Finance,
+ * where I go and organize the donations, like, let's say, once a month ... so
+ * we get all the donations tallied into that portal section, and then at the
+ * end of the month, always an email out to me saying, hey, these are the
+ * donations that came in the names."
+ *
+ * THE NAMES ARE IN IT because the page told the client it is going in their
+ * name. If the foundation ever asks whose gift it was, the list already exists.
+ *
+ * NOTHING OWED, NO EMAIL. The caller decides that. A monthly email that is
+ * sometimes empty is a monthly email nobody opens - the same rule as the loan
+ * id chase.
+ */
+export async function notifyDonationRun(params: {
+  to: string
+  subject: string
+  total: string
+  groups: { heading: string; names: string[] }[]
+  overdue?: string
+}): Promise<SendResult> {
+  const { to, subject, total, groups, overdue } = params
+
+  const groupHtml = groups.filter(g => g.names.length).map(g => `
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 13px">
+      <tr><td bgcolor="#ffffff" style="background:#ffffff;border-left:2px solid #E8E2D8;padding:0 0 0 13px">
+        <p style="font-family:Arial,sans-serif;font-size:12.5px;font-weight:700;margin:0 0 3px"><span style="color:#1a1a1a;">${safeText(g.heading)}</span></p>
+        <p style="font-family:Arial,sans-serif;font-size:12.6px;line-height:1.6;margin:0"><span style="color:#6F6A62;">${g.names.map(safeText).join(', ')}</span></p>
+      </td></tr></table>`).join('')
+
+  const html = `<p>Morning Fabio,</p>
+    ${overdue ? `<p style="font-family:Arial,sans-serif;font-size:13px;line-height:1.55;margin:0 0 12px"><span style="color:#1a1a1a;">${safeText(overdue)}</span></p>` : ''}
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 15px">
+      <tr><td bgcolor="#F6EFE4" style="background:#F6EFE4;border-radius:9px;padding:12px 14px">
+        <p style="font-family:Arial,sans-serif;font-size:14px;font-weight:700;margin:0"><span style="color:#17140F;">${safeText(total)}</span></p>
+      </td></tr></table>
+    ${groupHtml}
+    <p style="font-family:Arial,sans-serif;font-size:12.6px;line-height:1.6;margin:0 0 15px"><span style="color:#666;">One transfer covers the lot. Put the split in the reference so they know where it is meant to go, then mark the month as donated in the portal &mdash; until you do, next month&rsquo;s email will say both are owed.</span></p>
+    <table cellpadding="0" cellspacing="0" border="0" style="margin:0"><tr>
+      <td bgcolor="#2DBEFF" style="background:#2DBEFF;border-radius:8px;padding:11px 20px">
+        <a href="${siteUrl()}/reviews" style="color:#08252F;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none">Open the donation run &rarr;</a>
+      </td>
+    </tr></table>`
+
+  return sendResendEmail(to, subject, html, undefined, undefined, undefined, false)
 }

@@ -27,7 +27,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdmin } from '@/lib/supabase-admin'
 import { onlyTheScheduler } from '@/lib/only-the-scheduler'
 import { everyRow } from '@/lib/the-whole-book'
-import { stillWaiting, lineFor, subjectFor } from '@/lib/the-loan-id-reminder'
+import { stillWaiting, lineFor, morningSubject } from '@/lib/the-loan-id-reminder'
+import { dueForAsk, type ReviewRow } from '@/lib/review-for-good'
 import { notifyLoanIdsWaiting } from '@/lib/salestrekker-notify'
 
 export async function GET(req: NextRequest) {
@@ -52,23 +53,63 @@ export async function GET(req: NextRequest) {
 
   const waiting = stillWaiting(rows || [], now)
 
-  // NOTHING TO SAY, SO NOTHING IS SAID.
-  if (waiting.length === 0) {
-    return NextResponse.json({ ok: true, waiting: 0, sent: false })
+  // REVIEW FOR GOOD RIDES ALONG. 3 Dec 2026.
+  //
+  // Deals that reached formal, or settled, and nobody has asked yet. A separate
+  // read because this one is not limited to settled deals - and deliberately
+  // WITHOUT fact_find_data, which is 3,575 kB across the book and holds nothing
+  // this list needs. A deal with no address on it stays on the list and says so
+  // when somebody opens it; see dueForAsk() in lib/review-for-good.ts.
+  const { rows: askable } = await everyRow<any>((from, to) => admin.from('deals')
+    .select('id, deal_name, settlement_stage, formal_approval_at, settled_at, '
+      + 'confirmed_settlement_date, settlement_updated_at')
+    .not('settlement_stage', 'is', null)
+    .order('id').range(from, to))
+
+  const { rows: reviewRows } = await everyRow<ReviewRow>((from, to) => admin.from('reviews')
+    .select('deal_id, applicant_email, stage, reviewed_at').order('id').range(from, to))
+  const byDeal: Record<string, ReviewRow[]> = {}
+  for (const r of (reviewRows || [])) {
+    const k = String(r.deal_id || '')
+    ;(byDeal[k] = byDeal[k] || []).push(r)
   }
 
+  const due = dueForAsk(askable || [], byDeal, now)
+  const atFormal = due.filter(d => d.stage === 'formal')
+  const atSettlement = due.filter(d => d.stage === 'settlement')
+
+  // NOTHING TO SAY, SO NOTHING IS SAID. A daily email that is usually empty is
+  // a daily email nobody opens - and that is as true of the review half.
+  if (waiting.length === 0 && due.length === 0) {
+    return NextResponse.json({ ok: true, waiting: 0, reviews: 0, sent: false })
+  }
+
+  const group = (list: typeof due, heading: string) => ({
+    heading,
+    deals: list.map(d => ({
+      dealId: String(d.deal.id),
+      dealName: String(d.deal.deal_name || 'Deal'),
+      line: d.since === 0 ? 'today' : `${d.since} day${d.since === 1 ? '' : 's'} ago`,
+    })),
+  })
+
   const sent = await notifyLoanIdsWaiting({
-    subject: subjectFor(waiting),
+    subject: morningSubject(waiting.length, due.length),
     deals: waiting.map(w => ({
       dealId: w.dealId, dealName: w.dealName, line: lineFor(w), urgent: w.urgent,
     })),
+    reviewGroups: [
+      group(atFormal, 'Reached formal, not asked for a review'),
+      group(atSettlement, 'Settled, not asked for a review'),
+    ],
   })
 
   // SAID OUT LOUD WHEN IT DOES NOT GO. A scheduled job that swallows a failure
   // is a reminder everybody believes is running.
   if (!sent.ok) {
-    console.error('[loan id reminder] not sent', sent.error)
-    return NextResponse.json({ ok: false, waiting: waiting.length, error: sent.error }, { status: 502 })
+    console.error('[morning reminder] not sent', sent.error)
+    return NextResponse.json({ ok: false, waiting: waiting.length, reviews: due.length,
+      error: sent.error }, { status: 502 })
   }
-  return NextResponse.json({ ok: true, waiting: waiting.length, sent: true })
+  return NextResponse.json({ ok: true, waiting: waiting.length, reviews: due.length, sent: true })
 }

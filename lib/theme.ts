@@ -46,7 +46,11 @@ export const THEME_ATTRIBUTE = 'data-theme'
 // has never seen it before - and without this they would get whatever theme the
 // last person on that browser chose, which on a shared laptop is the team's
 // dark one. Four pages now.
-export const PUBLIC_PREFIXES = ['/ready', '/proceed', '/opportunity', '/answers', '/documents'] as const
+export const PUBLIC_PREFIXES = ['/ready', '/proceed', '/opportunity', '/answers', '/documents',
+  // /review is the fifth client page - Review for Good, 3 Dec 2026. A client
+  // opening it has never signed in and must never inherit our dark mode.
+  '/review',
+] as const
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PREFIXES.some(p => pathname === p || pathname.startsWith(p + '/'))
