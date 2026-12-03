@@ -2,9 +2,14 @@ import { describe, it, expect } from 'vitest'
 import { GROUPS, LANE_KEYS, TONE_INK, laneOf, readyToPush, newestFirst, sortIntoLanes } from './the-board-columns'
 
 // A deal far enough along to have a real phase. Each test adds what it needs.
+// A DEAL THAT HAS BEEN HANDED TO CREDIT. Since 3 Dec 2026 that is the only
+// thing that takes a card out of the fact find - a filled-in fact find does
+// not, because the office uploads one when the deal is made. See pastFactFind()
+// in lib/deal-phase.ts.
 const base = {
   id: 'd1', created_at: '2026-11-01T00:00:00Z',
   fact_find_data: { applicants: [{ dob: '1990-01-01' }] },
+  assigned_credit_officer: 'c-katie',
 }
 const bcDone = { ...base, bc_completed_at: '2026-11-02T00:00:00Z' }
 const loDone = { ...bcDone, bc_sent_at: '2026-11-02T01:00:00Z', client_proceeded: true,
@@ -40,6 +45,14 @@ describe('the board is one lane per stage and holder', () => {
 describe('which lane a deal is in', () => {
   it('a card with nothing done is a new lead', () => {
     expect(laneOf({ id: 'x', created_at: '2026-11-01T00:00:00Z' })).toBe('lead')
+  })
+
+  // 3 Dec 2026. Eighteen cards were sitting in "With credit" that credit had
+  // never been handed, because uploading the fact find had moved them there.
+  it('a fact find that is full but nobody\u2019s is still a new lead', () => {
+    expect(laneOf({ id: 'x', created_at: '2026-11-01T00:00:00Z',
+      fact_find_data: { applicants: [{ dob: '1990-01-01', addresses: [{ address: '6 Bella Vista Ct' }] }] },
+    })).toBe('lead')
   })
 
   it('a BC being written is with credit', () => {

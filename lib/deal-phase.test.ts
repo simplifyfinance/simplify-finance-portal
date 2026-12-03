@@ -1,16 +1,20 @@
 import { describe, it, expect } from 'vitest'
 import { phaseOf, isFinished, isInApplication, amountOf, phaseSince, PHASE_ORDER , loMayWriteAmount, isWithLender, pastFactFind, tabForPhase, moveBack, PHASE_FIELDS, PHASE_UNDO_LABEL, derivedPhaseOf, placedByHand } from './deal-phase'
 
-// A fact find somebody has actually typed into. An applicant row on its own is
-// not that - the new-deal form seeds one before anybody has touched the tab.
-const ff = { fact_find_data: { applicants: [{ dob: '14/03/1988' }] } }
+// A DEAL THAT HAS LEFT THE FACT FIND, which since 3 Dec 2026 means one thing:
+// somebody allocated it to a credit officer. A typed fact find, however full,
+// does not move a card - see pastFactFind() in deal-phase.ts for why that
+// changed and what it cost.
+const ff = { fact_find_data: { applicants: [{ dob: '14/03/1988' }] },
+             assigned_credit_officer: 'c-katie' }
 
 describe('which column a deal is in', () => {
-  it('starts at fact find, and stays there until the form has something in it', () => {
+  it('starts at fact find, and stays there until somebody hands it to credit', () => {
     expect(phaseOf({})).toBe('fact_find')
     expect(phaseOf({ fact_find_data: {} })).toBe('fact_find')
-    // The seeded applicant the new-deal form creates is not "something in it".
     expect(phaseOf({ fact_find_data: { applicants: [{}] } })).toBe('fact_find')
+    // A fact find filled in to the brim. Still nobody's to do anything with.
+    expect(phaseOf({ fact_find_data: { applicants: [{ dob: '14/03/1988' }] } })).toBe('fact_find')
     expect(phaseOf(ff)).toBe('bc')
   })
 
@@ -238,31 +242,51 @@ describe('a new deal starts at Fact Find', () => {
       .toBe('fact_find')
   })
 
-  it('moves to BC once a date of birth is typed', () => {
+  // ---------------------------------------------------------------------
+  // 3 DEC 2026: A FULL FACT FIND IS NOT A REASON TO MOVE
+  // ---------------------------------------------------------------------
+  //
+  // These four used to say the opposite - a date of birth moved it, an address
+  // moved it, an employer moved it, a property moved it. That was right while
+  // people typed a fact find in over days, and wrong the day the office started
+  // uploading one at creation: the extractor fills all four in seconds.
+  //
+  // Measured on live that morning: 116 deals in 45 days, 36 with no BC work at
+  // all, 22 of them pushed into Borrowing capacity anyway. Eighteen cards sat in
+  // "With credit" that credit had never been handed.
+  //
+  // Fabio: "loading FF information is not enough to move - allocating is the
+  // move".
+  it('stays at Fact Find however complete the fact find is', () => {
     const d = JSON.parse(JSON.stringify(seeded))
     d.fact_find_data.applicants[0].dob = '14/03/1988'
-    expect(phaseOf(d)).toBe('bc')
-  })
-
-  it('moves to BC once an address is typed', () => {
-    const d = JSON.parse(JSON.stringify(seeded))
     d.fact_find_data.applicants[0].addresses[0].address = '6 Bella Vista Court'
-    expect(phaseOf(d)).toBe('bc')
-  })
-
-  it('moves to BC once an employer or a salary is typed', () => {
-    const e = JSON.parse(JSON.stringify(seeded))
-    e.fact_find_data.applicants[0].employment[0].employerName = 'Roc Partners'
-    expect(phaseOf(e)).toBe('bc')
-    const i = JSON.parse(JSON.stringify(seeded))
-    i.fact_find_data.applicants[0].income[0].grossSalary = '446,428.63'
-    expect(phaseOf(i)).toBe('bc')
-  })
-
-  it('moves to BC once a property or a liability is added', () => {
-    const d = JSON.parse(JSON.stringify(seeded))
+    d.fact_find_data.applicants[0].employment[0].employerName = 'Roc Partners'
+    d.fact_find_data.applicants[0].income[0].grossSalary = '446,428.63'
     d.fact_find_data.properties = [{ address: '6 Bella Vista Court' }]
+    d.fact_find_data.liabilities = [{ kind: 'Mortgage' }]
+    expect(phaseOf(d)).toBe('fact_find')
+    expect(pastFactFind(d)).toBe(false)
+    expect(tabForPhase(phaseOf(d))).toBe('FactFind')
+  })
+
+  it('moves to BC when it is allocated to a credit officer', () => {
+    const d = JSON.parse(JSON.stringify(seeded))
+    d.assigned_credit_officer = 'c-katie'
     expect(phaseOf(d)).toBe('bc')
+    expect(pastFactFind(d)).toBe(true)
+  })
+
+  it('an empty or blank allocation is not an allocation', () => {
+    expect(phaseOf({ ...seeded, assigned_credit_officer: '' })).toBe('fact_find')
+    expect(phaseOf({ ...seeded, assigned_credit_officer: '   ' })).toBe('fact_find')
+    expect(phaseOf({ ...seeded, assigned_credit_officer: null })).toBe('fact_find')
+  })
+
+  // A broker who writes their own BC never hands the file to credit at all, and
+  // that deal is still past the fact find.
+  it('or when somebody starts the BC without credit being involved', () => {
+    expect(phaseOf({ ...seeded, bc_data: { purchasePrice: '5,250,000' } })).toBe('bc')
   })
 
   it('is past the fact find whenever there are BC figures, however thin the fact find', () => {
@@ -328,7 +352,8 @@ describe('moving a deal backwards', () => {
 // by hand instead. The whole risk is a column that stops meaning anything, which
 // is what deals.stage became. These are the three rules that stop that.
 describe('placing a deal back in Fact Find by hand', () => {
-  const atBc = { fact_find_data: { applicants: [{ dob: '14/03/1988' }] } }
+  const atBc = { fact_find_data: { applicants: [{ dob: '14/03/1988' }] },
+                 assigned_credit_officer: 'c-katie' }
 
   it('moves the deal, and says so', () => {
     const placed = { ...atBc, phase_override: 'fact_find', phase_override_from: 'bc' }

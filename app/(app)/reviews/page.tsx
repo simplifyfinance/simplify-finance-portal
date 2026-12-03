@@ -51,6 +51,11 @@ export default async function ReviewsPage() {
       // drawing zeros - which is exactly what went wrong on the Today page this
       // morning. See lib/the-whole-book.ts.
       unreadable={Boolean(error) || truncated}
+      // SAY WHAT WENT WRONG. 3 Dec 2026 - the first version of this screen said
+      // only "could not be read", which is honest and useless: it took a guess
+      // and a SQL session to find out that the answer was sitting in the error
+      // all along. Everyone who can open this page is staff.
+      why={String((error as any)?.message || (truncated ? 'the list came back short' : ''))}
       brokerNames={brokerNames}
       charities={charitiesFrom(settings)}
     />

@@ -29,33 +29,56 @@ export type Phase =
 // A deal sits in the phase of the FURTHEST milestone it has reached, so a step
 // skipped in real life — a BC done outside the portal, a loan that never had a
 // preapproval — is history, not something holding the deal back.
-// A NEW DEAL STARTS AT FACT FIND.
+// A NEW DEAL STARTS AT FACT FIND, AND IT LEAVES WHEN CREDIT IS GIVEN IT.
 //
-// The first milestone used to be "fact_find_data exists and is not empty", and
-// the new-deal form seeds fact_find_data with the applicants from the modal -
-// blank addresses, blank employment, blank income, all of it. So every deal was
-// born in the BC column and opened on the BC tab, before anybody had typed a
-// thing. Fabio, 2 Sep 2026: "when deal is created it sits on BC workflow on
-// board view and it should strat at fact find and open at fact find".
+// ---------------------------------------------------------------------------
+// 2 SEP 2026, THE FIRST VERSION
+// ---------------------------------------------------------------------------
 //
-// Past the fact find means somebody has done fact-find WORK. Only values a
-// person has to type count - never the presence of a row, because the form seeds
-// an empty address, an empty job and an empty income the moment the tab is
-// opened. Starting the BC counts too: if there are BC figures, the fact find is
-// behind us however thin it looks.
+// The first milestone was "fact_find_data exists and is not empty", and the
+// new-deal form seeds fact_find_data with the applicants from the modal - blank
+// addresses, blank employment, blank income, all of it. So every deal was born
+// in the BC column and opened on the BC tab, before anybody had typed a thing.
+// Fabio, 2 Sep 2026: "when deal is created it sits on BC workflow on board view
+// and it should strat at fact find and open at fact find".
+//
+// So it was changed to mean fact-find WORK: a date of birth, an address, a job,
+// an income - values a person has to type, never the presence of a row.
+//
+// ---------------------------------------------------------------------------
+// 3 DEC 2026, AND WHY THAT STOPPED WORKING
+// ---------------------------------------------------------------------------
+//
+// It worked while people typed a fact find in over days. It stopped working the
+// day the office started UPLOADING the fact find when the deal is created: the
+// extractor fills in every one of those four fields in seconds, so the deal was
+// past the fact find before anybody had opened it.
+//
+// Measured on live, 3 Dec: of 116 deals made in 45 days, 36 had no BC work at
+// all and 22 of those had been pushed into Borrowing capacity anyway. Joel
+// Hollings & Luci Foote, created that morning, read "Fact Find complete, BC with
+// credit" with nothing done to it. Eighteen deals sat in "With credit" that
+// credit had never been handed, and Katie Amos had 52 files.
+//
+// Fabio, 3 Dec: "only when we allocate to credit goes to BC with credit as
+// loading FF information is not enough to move - allocating is the move".
+//
+// SO THE MOVE IS AN ACT, NOT A CONTENT CHECK. Somebody gives the file to a
+// credit officer, or somebody starts the BC. Both are things a person did on
+// purpose, which is what every other rung on this ladder already is - lodged_at,
+// formal_approval_at, settled_at. The fact find was the only one being guessed
+// at from what was in the record, and a guess that reads a PDF import as a
+// decision is a guess that was always going to break.
+//
+// WHAT IS DELIBERATELY NOT HERE ANY MORE: anything that reads fact_find_data. A
+// complete fact find is not a reason to move a card. It is a complete fact find.
 export function pastFactFind(deal: any): boolean {
+  // The BC has been started, whoever started it - a broker who writes their own
+  // never hands the file to credit at all, and that deal is still past the fact
+  // find.
   if (deal?.bc_data && Object.keys(deal.bc_data).length > 0) return true
-  const ff = deal?.fact_find_data
-  if (!ff) return false
-  const has = (v: any) => String(v ?? '').trim() !== ''
-  if ((ff.assets || []).length > 0) return true
-  if ((ff.properties || []).length > 0) return true
-  if ((ff.liabilities || []).length > 0) return true
-  return (ff.applicants || []).some((a: any) =>
-    has(a?.dob)
-    || (a?.addresses || []).some((x: any) => has(x?.address))
-    || (a?.employment || []).some((e: any) => has(e?.employerName) || has(e?.occupation))
-    || (a?.income || []).some((i: any) => has(i?.grossSalary) || has(i?.seBusinessName)))
+  // Allocating it is the move.
+  return String(deal?.assigned_credit_officer ?? '').trim() !== ''
 }
 
 const MILESTONES: { phase: Phase; done: (d: any) => boolean; at: (d: any) => string | null }[] = [

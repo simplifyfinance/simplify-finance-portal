@@ -33,9 +33,10 @@ const monthName = (ym: string) => {
     .format(new Date(Date.UTC(y, m - 1, 1)))
 }
 
-export default function ReviewsClient({ rows, unreadable, brokerNames, charities }: {
+export default function ReviewsClient({ rows, unreadable, why, brokerNames, charities }: {
   rows: ReviewRow[]
   unreadable: boolean
+  why?: string
   brokerNames: Record<string, string>
   charities: Charity[]
 }) {
@@ -102,6 +103,10 @@ export default function ReviewsClient({ rows, unreadable, brokerNames, charities
           &mdash; it is a list we could not look at. Refresh, and if it keeps happening tell
           somebody rather than assuming there is nothing here.
         </p>
+        {why && (
+          <p className="mt-3 max-w-xl rounded-lg border border-line bg-field-soft px-3 py-2
+                        font-mono text-[12px] leading-relaxed text-muted">{why}</p>
+        )}
       </div>
     )
   }

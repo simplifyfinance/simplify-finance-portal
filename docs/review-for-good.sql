@@ -140,3 +140,42 @@ order by column_name;
 
 select polname from pg_policy
 where polrelid = 'public.reviews'::regclass order by polname;
+
+
+-- ---------------------------------------------------------------------------
+-- THE GRANTS. 3 Dec 2026, AND THE REASON THIS IS HERE AT ALL
+-- ---------------------------------------------------------------------------
+--
+-- The Reviews tab came back empty on the first load after the ship. Row level
+-- security decides WHICH ROWS a person sees; it does not decide whether the
+-- table may be read at all. That is a table grant, and PostgREST returns
+-- "permission denied for table reviews" without one.
+--
+-- Supabase usually hands these out by default privilege to anything created in
+-- public. Usually is not a word this portal should rely on, so they are written
+-- down. Harmless to run twice.
+--
+-- NOT A WAY ROUND THE POLICIES. A grant says the door exists; the policies
+-- still decide who gets through it, and there is still no policy for anon and
+-- no delete policy for anybody.
+
+grant select, insert, update on public.reviews to authenticated;
+
+-- AND THE SERVICE ROLE, which is the half that was actually missing.
+--
+-- Checked on live: the default privileges had handed authenticated and
+-- service_role only REFERENCES, TRIGGER and TRUNCATE - not one of the three
+-- that matter. The Reviews tab was the visible failure; the invisible ones were
+-- worse, because the client's own review page reads and writes with this key.
+-- A client would have opened their link to a page that does not exist, and
+-- nothing anywhere would have said so.
+--
+-- anon gets nothing, deliberately. The client's page reaches this table through
+-- a route that checks the signed link first, never directly.
+grant select, insert, update on public.reviews to service_role;
+
+select grantee, string_agg(privilege_type, ', ' order by privilege_type) as privileges
+from information_schema.role_table_grants
+where table_schema = 'public' and table_name = 'reviews'
+group by grantee
+order by grantee;

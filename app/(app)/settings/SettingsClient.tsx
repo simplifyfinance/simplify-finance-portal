@@ -828,16 +828,8 @@ export default function SettingsPage() {
         </div>
       </section>
       )}
-      {pane === 'targets' && <PipelineTargets />}
-      {pane === 'something-wrong' && <SomethingWrongList />}
-      {pane === 'review-email' && (
-      <section className="mb-10">
-        <h2 className="text-[10px] font-semibold text-faint uppercase tracking-[0.09em] mb-4 flex items-center gap-2"><span className="w-[5px] h-[5px] rounded-full bg-info inline-block shrink-0" />Portfolio review email</h2>
-        <ReviewEmailCopy />
-      </section>
-      )}
-      {pane === 'ai' && (
-      <section className="mb-10">
+      {pane === 'review-for-good' && (
+        <>
         <h2 className="text-[10px] font-semibold text-faint uppercase tracking-[0.09em] mb-4 flex items-center gap-2"><span className="w-[5px] h-[5px] rounded-full bg-info inline-block shrink-0" />Review for Good</h2>
         <div className="mb-10 space-y-5">
           {/* THE RUNNING TOTAL IS OFF UNTIL IT IS WORTH SHOWING.
@@ -868,6 +860,12 @@ export default function SettingsPage() {
             <p className="text-[11px] font-semibold text-muted uppercase tracking-[0.08em] mb-2">
               The charities a client chooses between
             </p>
+            <div className="hidden md:grid gap-2 md:grid-cols-[1fr_1fr] mb-1">
+              <span className="text-[10px] font-semibold text-faint uppercase tracking-[0.08em]">Name</span>
+              <span className="text-[10px] font-semibold text-faint uppercase tracking-[0.08em]">
+                Where &ldquo;Learn about them&rdquo; takes the client
+              </span>
+            </div>
             {reviewCharities.map((c: any, i: number) => (
               <div key={i} className="grid gap-2 mb-3 md:grid-cols-[1fr_1fr] items-start">
                 <input value={c?.name || ''} placeholder="Name, as the client reads it"
@@ -886,7 +884,9 @@ export default function SettingsPage() {
             ))}
             <p className="text-[11.5px] text-faint">
               One line each, not a paragraph. A page that explains a charity properly is a page
-              nobody finishes.
+              nobody finishes. The second box is the quiet &ldquo;Learn about them&rdquo; link
+              under each charity on the client&rsquo;s page &mdash; it opens in its own tab, so
+              they can go and read and come back.
             </p>
           </div>
 
@@ -924,6 +924,18 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        </>
+      )}
+      {pane === 'targets' && <PipelineTargets />}
+      {pane === 'something-wrong' && <SomethingWrongList />}
+      {pane === 'review-email' && (
+      <section className="mb-10">
+        <h2 className="text-[10px] font-semibold text-faint uppercase tracking-[0.09em] mb-4 flex items-center gap-2"><span className="w-[5px] h-[5px] rounded-full bg-info inline-block shrink-0" />Portfolio review email</h2>
+        <ReviewEmailCopy />
+      </section>
+      )}
+      {pane === 'ai' && (
+      <section className="mb-10">
         <h2 className="text-[10px] font-semibold text-faint uppercase tracking-[0.09em] mb-4 flex items-center gap-2"><span className="w-[5px] h-[5px] rounded-full bg-info inline-block shrink-0" />AI expenses</h2>
         <AiExpenses />
       </section>

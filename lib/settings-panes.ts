@@ -68,6 +68,11 @@ export const SETTINGS_PANES: SettingsPane[] = [
   // the thing management empties.
   { key: 'something-wrong', label: 'Something wrong',
     blurb: 'What the team has flagged as wrong, and whether the fix has actually been checked.' },
+  // REVIEW FOR GOOD. 3 Dec 2026. It first shipped inside the AI pane, because
+  // the block was inserted above the AI heading and the pane guard was above
+  // that - so the only place to set the Google link was a page about AI costs.
+  { key: 'review-for-good', label: 'Review for Good',
+    blurb: 'The two charities a client chooses between, where a happy client is sent to post their review, and whether the running total is shown.' },
   { key: 'review-email', label: 'Portfolio review email',
     blurb: 'The wording of the opportunity email. Every figure in it comes from the client\u2019s own review.' },
 ]

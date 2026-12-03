@@ -21,9 +21,18 @@ describe('a deal the moment it is created', () => {
     expect(dealBeads(fresh).find(b => b.key === 'fact_find')!.done).toBe(false)
   })
 
-  it('once somebody types real fact find work, it moves on', () => {
+  // 3 Dec 2026: a typed fact find no longer moves anything. The office uploads
+  // one at creation and the extractor fills it in seconds, so content stopped
+  // meaning a decision. Allocating it to credit is the decision.
+  it('stays on the Fact Find however much of it gets filled in', () => {
     const typed = deal({ fact_find_data: { applicants: [{ firstName: 'Nora', dob: '1988-04-02' }] } })
-    expect(currentStage(typed)).toBe('BC')
+    expect(currentStage(typed)).toBe('FactFind')
+  })
+
+  it('and moves on when it is handed to a credit officer', () => {
+    const given = deal({ fact_find_data: { applicants: [{ firstName: 'Nora', dob: '1988-04-02' }] },
+                         assigned_credit_officer: 'c-katie' })
+    expect(currentStage(given)).toBe('BC')
   })
 })
 

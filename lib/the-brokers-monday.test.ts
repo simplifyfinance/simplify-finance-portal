@@ -146,7 +146,10 @@ describe('who is holding it, in the words a broker would use', () => {
   })
 
   it('and the line under a stage says what is happening in it', () => {
-    const rows = byStage([{ assigned_credit_officer: 'mel' }, {}])
+    // BOTH AT BC, which since 3 Dec means one was handed to credit and one has
+    // a BC the broker started himself. A deal with neither is still in the fact
+    // find and belongs to a different row. See pastFactFind() in deal-phase.ts.
+    const rows = byStage([{ assigned_credit_officer: 'mel' }, { bc_data: { purchasePrice: '1' } }])
     expect(stageNote(rows[0], name)).toBe('1 with credit, 1 with you')
   })
 })
