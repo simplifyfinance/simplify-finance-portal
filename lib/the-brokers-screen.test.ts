@@ -25,11 +25,13 @@ const WEEK = readFileSync('components/BrokerWeek.tsx', 'utf8')
 const SEND = readFileSync('components/SendUsAFile.tsx', 'utf8')
 const WAIT = readFileSync('components/WaitingOnYourClient.tsx', 'utf8')
 const MORNING = readFileSync('lib/the-broker-morning.ts', 'utf8')
+const HELP = readFileSync('components/WhatIsThisBox.tsx', 'utf8')
+const PLAN = readFileSync('lib/the-days-plan.ts', 'utf8')
 const DEALS = readFileSync('app/(app)/deals/page.tsx', 'utf8')
 
 describe('the Monday ask', () => {
   it('is on the broker\'s page', () => {
-    expect(TODAY).toContain('<BrokerWeek deals={askThisWeek} />')
+    expect(TODAY).toContain('<BrokerWeek deals={askThisWeek} readOnly={readOnly} />')
   })
 
   // THE WHOLE POINT. A second copy of the write is how a broker's answer stops
@@ -187,12 +189,90 @@ describe('starting one', () => {
 // AND IT IS HIS ANSWER, NOT SOMEBODY LOOKING AT HIS PAGE.
 // 12 Nov 2026 - see lib/view-as.ts. Fabio can read this screen; he cannot
 // answer it, because the answer is the broker's own.
-describe('somebody looking at it cannot answer it', () => {
-  it('the ask is not drawn at all while being looked at', () => {
-    expect(TODAY).toContain("{view === 'broker' && !readOnly && <BrokerWeek")
+// ---------------------------------------------------------------------------
+// YOU SEE WHAT HE SEES - 4 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// Until today, three boxes on this page swapped themselves for a grey summary
+// when somebody was viewing as him, and a fourth vanished. That is how "It is
+// Monday" survived on a Thursday: the real box had been reworded and the copy
+// drawn for the viewer had not.
+//
+// Fabio: "I see what he sees. Otherwise there's no fucking point of me seeing
+// what he sees if I'm seeing different things."
+//
+// THE RULE WAS ALREADY WRITTEN IN THIS FILE'S SUBJECT, in save():
+//
+//   "One guard, at the single door that every press goes through, rather than
+//    a disabled attribute on each button - a disabled button is a style, and
+//    this has to be a rule."
+//
+// Identical screen. Refused write.
+describe('somebody looking at it sees exactly his page', () => {
+  it('the ask is drawn whoever is looking, and told to refuse', () => {
+    expect(TODAY).toContain("{view === 'broker' && <BrokerWeek deals={askThisWeek} readOnly={readOnly} />}")
+    expect(TODAY, 'a second copy of a box is how its wording drifts')
+      .not.toContain("{view === 'broker' && !readOnly && <BrokerWeek")
   })
 
-  it('and nor is the button that starts a new deal', () => {
-    expect(TODAY).toContain("{view === 'broker' && !readOnly && (")
+  it('and so is sending us a file', () => {
+    expect(TODAY).toContain('<SendUsAFile deals={toSend} readOnly={readOnly}')
+    expect(SEND).toContain('if (readOnly) return')
+  })
+
+  it('and the button that starts a new deal, inert rather than missing', () => {
+    expect(TODAY, 'it used to disappear for the viewer')
+      .not.toContain("{view === 'broker' && !readOnly && (")
+    expect(TODAY).toContain('Only the broker can start one of his own')
+  })
+
+  // NO SECOND WORDING ANYWHERE. These are the two summaries that replaced the
+  // real boxes, and neither may come back.
+  it('with no grey summary standing in for a real box', () => {
+    expect(TODAY).not.toContain('can answer these.')
+    expect(TODAY).not.toContain('waiting to be sent. Only')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// THE MOCK, FINISHED - 4 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// The page shipped with a third of the approved mock missing and I reported it
+// as done. Fabio: "see this si what we mocked!!!!! stop not copying the Mock!!!"
+describe('the page matches what was mocked', () => {
+  // EVERY BOX SAYS WHAT IS IN IT, in one line. The first attempt at these was
+  // four paragraphs a box: "the ? are too long too much just say what sits on
+  // that box dont overcomplicate."
+  it('a question mark on every box, one line each', () => {
+    expect((TODAY.match(/<WhatIsThisBox/g) || []).length).toBeGreaterThanOrEqual(5)
+    expect(WEEK).toContain('<WhatIsThisBox')
+    expect(HELP).toContain('says: string')
+  })
+
+  // AND ONE ON THE PAGE ITSELF, because nothing said why the page exists.
+  it('and a line at the top saying what the page is for', () => {
+    expect(TODAY).toContain('Send us your files. See what we did with them.')
+  })
+
+  // THE BOX I LEFT OUT ENTIRELY.
+  it('what we finished this week, which was never built the first time', () => {
+    expect(TODAY).toContain('What we finished this week')
+    expect(TODAY).toContain('finishedBetween(wholeBook')
+    expect(PLAN).toContain('export function finishedBetween')
+  })
+
+  // AND BOTH OF THEM ON THE RIGHT, which is where the mock put them. The page
+  // reads left to right: what you do, then what we have done.
+  it('with both of our boxes in the right-hand column', () => {
+    const rail = TODAY.slice(TODAY.indexOf('lg:w-[330px] lg:flex-none'))
+    expect(rail).toContain('What we did yesterday')
+    expect(rail).toContain('What we finished this week')
+  })
+
+  // AN EMPTY BOX WITH A ZERO ON IT. The guard was reading the unfiltered count
+  // after the list it draws had been narrowed.
+  it('and the chase box does not draw itself empty', () => {
+    expect(TODAY).toContain('const waitingBox = chaseList.length > 0 &&')
   })
 })

@@ -20,7 +20,10 @@ const PAGE = readFileSync('app/(app)/dashboard/page.tsx', 'utf8')
 describe('the broker presses it and something is written', () => {
   it('it is a button, not text dressed as one', () => {
     expect(WEEK, 'the fake pill is back').not.toContain('<span className="rounded-[10px] bg-ink')
-    expect(WEEK).toContain('onClick={() => { week.say() }}')
+    // 4 Dec 2026: the press is guarded rather than the box being hidden from
+    // somebody viewing as him. See "YOU SEE WHAT HE SEES" in
+    // lib/the-brokers-screen.test.ts.
+    expect(WEEK).toContain('onClick={() => { if (!readOnly) week.say() }}')
   })
 
   it('through the one hook, so the screen holds no copy of the rule', () => {

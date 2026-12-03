@@ -373,6 +373,14 @@ export function finishedOn(deals: any[], officerId: string, day: string): Finish
 // which is a different thing on any deal that changed hands.
 export type FinishedBy = Finished & { who: string }
 
+// THE THREE STAMPS THAT MEAN WE FINISHED SOMETHING. One copy, read by both
+// finishedAcross() (one day) and finishedBetween() (a range).
+const FINISHED_STAMPS: { stamp: string; what: string; name: string; stage: Stage }[] = [
+  { stamp: 'bc_completed_at', what: 'BC', name: 'bc_owner_name', stage: 'bc' },
+  { stamp: 'lo_completed_at', what: 'Lending options', name: 'lo_owner_name', stage: 'lo' },
+  { stamp: 'compliance_completed_at', what: 'Compliance', name: 'compliance_owner_name', stage: 'compliance' },
+]
+
 export function finishedAcross(deals: any[], day: string): FinishedBy[] {
   const inDay = (v: any) => !!v && toAuDate(v) === day
   const span = (from: any, to: any) => {
@@ -381,11 +389,7 @@ export function finishedAcross(deals: any[], day: string): FinishedBy[] {
     return Math.round(((b - a) / 86_400_000) * 10) / 10
   }
   const out: FinishedBy[] = []
-  const stages: { stamp: string; what: string; name: string; stage: Stage }[] = [
-    { stamp: 'bc_completed_at', what: 'BC', name: 'bc_owner_name', stage: 'bc' },
-    { stamp: 'lo_completed_at', what: 'Lending options', name: 'lo_owner_name', stage: 'lo' },
-    { stamp: 'compliance_completed_at', what: 'Compliance', name: 'compliance_owner_name', stage: 'compliance' },
-  ]
+  const stages = FINISHED_STAMPS
   for (const d of deals) {
     for (const s of stages) {
       if (!inDay(d?.[s.stamp])) continue
@@ -397,6 +401,39 @@ export function finishedAcross(deals: any[], day: string): FinishedBy[] {
     }
   }
   return out
+}
+
+/**
+ * WHAT WE FINISHED BETWEEN TWO DAYS - 4 Dec 2026.
+ *
+ * finishedAcross() answers for ONE day, which is what "What we did yesterday"
+ * needs. The broker's Today also asks "what we finished this week", and that is
+ * the same three stamps over a range rather than a different question - so it
+ * is this function and not a second idea of finished.
+ *
+ * Fabio, on what the right-hand side of a broker's page is for: "like the
+ * right hand side saying we did this yesrfay or completed this week kind of
+ * thning."
+ *
+ * Both ends are included. Newest first, because the thing you finished an hour
+ * ago is the thing he has not heard about yet.
+ */
+export function finishedBetween(deals: any[], fromYmd: string, toYmd: string): FinishedBy[] {
+  const from = String(fromYmd || ''), to = String(toYmd || '')
+  if (!from || !to) return []
+  const out: Array<FinishedBy & { on: string }> = []
+  for (const d of deals || []) {
+    for (const s of FINISHED_STAMPS) {
+      const day = d?.[s.stamp] ? toAuDate(d[s.stamp]) : ''
+      if (!day || day < from || day > to) continue
+      out.push({
+        id: d.id, name: d.deal_name, what: s.what, on: day,
+        days: null,
+        who: String(d?.[s.name] ?? '').trim(),
+      })
+    }
+  }
+  return out.sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0))
 }
 
 // WHO HAS PLANNED, AND WHO HAS NOT. The whole enforcement mechanism, and it is

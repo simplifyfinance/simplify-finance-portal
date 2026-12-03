@@ -7,8 +7,10 @@ import { dayMonth, dayMonthTime, OFFICE } from '@/lib/same-date-everywhere'
 import BrokerWeek from '@/components/BrokerWeek'
 import SendUsAFile from '@/components/SendUsAFile'
 import WaitingOnYourClient from '@/components/WaitingOnYourClient'
+import WhatIsThisBox from '@/components/WhatIsThisBox'
 import { toSendUs, waitingOnTheClient, openBook, shortMoney } from '@/lib/the-broker-morning'
 import { askAbout } from '@/lib/the-brokers-monday'
+import { mondayOf } from '@/lib/lodging-when'
 import TheOrderCame from '@/components/TheOrderCame'
 import { whoHasIt, holderLabel } from '@/lib/who-has-it'
 import { isFinished, phaseOf, PHASE_LABEL, amountOf } from '@/lib/deal-phase'
@@ -29,7 +31,7 @@ import {
   stillOwed, whereSheIsUpTo, yesterdayShown, withAdded, keyOf, type Added as DoneAdded,
 } from '@/lib/the-morning-three'
 import {
-  draftDay, finishedOn, finishedAcross, planBoard, notTold, stageWaitingOn, stageOrClient,
+  draftDay, finishedOn, finishedAcross, finishedBetween, planBoard, notTold, stageWaitingOn, stageOrClient,
   WITH_THE_CLIENT, creditHasIt,
   reworkWaiting, askWaiting, stageOpenedAt,
   startingOrder, splitAtLine, withNote,
@@ -563,6 +565,19 @@ export default function TodayPlan({
   const myBook = useMemo(() => openBook(wholeBook, d => amountOf(d) || 0), [wholeBook])
 
   /**
+   * WHAT WE FINISHED THIS WEEK - 4 Dec 2026.
+   *
+   * Fabio, on what a broker's right-hand side is for: "like the right hand
+   * side saying we did this yesrfay or completed this week kind of thning."
+   *
+   * Monday to today, from the same three stamps "What we did yesterday" reads.
+   * It is us reporting back; there is nothing in it to answer.
+   */
+  const finishedWeek = useMemo(
+    () => view === 'broker' ? finishedBetween(wholeBook, mondayOf(now), today) : [],
+    [wholeBook, now, today, view])
+
+  /**
    * NO DEAL IS ON THIS SCREEN TWICE - 3 Dec 2026.
    *
    * The chase card below and the new client box are both "waiting on somebody
@@ -853,7 +868,14 @@ export default function TodayPlan({
     </div>
   )
 
-  const waitingBox = elsewhere.length > 0 && (
+  // IT IS chaseList, NOT elsewhere - 4 Dec 2026.
+  //
+  // The list it DRAWS was narrowed so no deal sits on a broker's screen twice,
+  // and this guard was left reading the old unfiltered count - so the box drew
+  // itself with nothing in it and a zero on the heading: "ALSO WAITING ON
+  // SOMEBODY OUTSIDE - 0". "The screen is never blank" means a box that says
+  // something when it is empty, not a box that draws when it has nothing.
+  const waitingBox = chaseList.length > 0 && (
     <Card>
       {/* WHOSE DEALS. 12 Nov 2026: this counts only the deals of whoever is
         * signed in, while "Where the book is" four inches above counts the
@@ -894,6 +916,11 @@ export default function TodayPlan({
           : view === 'broker' ? 'Also waiting on somebody outside'
           : 'Your deals, waiting on someone else'}
         {' '}&mdash; {chaseList.length}
+        {view === 'broker' && (
+          <span className="ml-2 inline-flex align-middle normal-case tracking-normal">
+            <WhatIsThisBox says="Deals with a lender or a valuer. Nobody here can move them." />
+          </span>
+        )}
       </div>
       {oldestFirst(chaseList, r => r.deal, now).slice(0, 6).map(({ deal, has }) => (
         <Row key={deal.id}>
@@ -913,9 +940,22 @@ export default function TodayPlan({
         * fucking good mornings?" On an admin page the greeting is rendered
         * once, above the week's bar, and this one stands down. */}
       {greeting && (
-        <div className="flex items-baseline gap-3 mb-1">
+        <div className="mb-1 flex flex-wrap items-center gap-3">
           <h1 className="text-[22px] font-semibold">Good morning{meName ? ` ${meName.split(' ')[0]}` : ''}</h1>
           <span className={SOFT}>{dayMonth(today)}</span>
+          {/* WHAT THIS PAGE IS FOR, IN ONE LINE - 4 Dec 2026.
+            * A broker opens this once a morning and nothing on it said why it
+            * exists. Every box explains itself; this explains the page. */}
+          {view === 'broker' && (
+            <span className="ml-auto flex items-center gap-2 rounded-full border border-line
+                             bg-card px-3.5 py-1.5 text-[12.5px] text-muted">
+              <span className="grid h-[17px] w-[17px] flex-none place-items-center rounded-full
+                               border border-brand bg-info-bg text-[10px] font-extrabold text-brand-ink">
+                ?
+              </span>
+              Send us your files. See what we did with them.
+            </span>
+          )}
         </div>
       )}
 
@@ -1039,27 +1079,32 @@ export default function TodayPlan({
                 <span className="rounded-full bg-ink px-2 py-px text-[12px] font-extrabold text-page">
                   {toSend.length}
                 </span>
+                <WhatIsThisBox says="Your deals that have not been sent to credit yet." />
               </div>
               <p className="mb-2.5 text-[12.6px] text-muted">
                 Your clients we have not started on. One press puts it in front of credit today.
               </p>
-              {readOnly
-                ? <p className="text-[12.5px] italic text-faint">
-                    {toSend.length} waiting to be sent. Only {meName.split(' ')[0] || 'they'} can send them.
-                  </p>
-                : <SendUsAFile deals={toSend} onSent={() => window.location.reload()} />}
+              {/* YOU SEE WHAT HE SEES - 4 Dec 2026.
+                *
+                * This box used to swap itself for a grey summary when somebody
+                * was viewing as him. Fabio: "I see what he sees. Otherwise
+                * there's no fucking point of me seeing what he sees if I'm
+                * seeing different things."
+                *
+                * He is right, and the rule was already written in save() forty
+                * lines up: one guard at the single door every press goes
+                * through, never a different screen. The box is identical; the
+                * send refuses. */}
+              <SendUsAFile deals={toSend} readOnly={readOnly}
+                onSent={() => window.location.reload()} />
             </div>
           )}
 
-          {view === 'broker' && !readOnly && <BrokerWeek deals={askThisWeek} />}
-          {view === 'broker' && readOnly && askThisWeek.length > 0 && (
-            <div className="mb-3 rounded-xl border-2 border-ink bg-card px-4 py-3.5">
-              <div className={CAP}>It is Monday &mdash; what is coming this week?</div>
-              <div className={SOFT}>
-                {askThisWeek.length} deals. Only {meName.split(' ')[0] || 'they'} can answer these.
-              </div>
-            </div>
-          )}
+          {/* ONE BOX, NOT TWO - 4 Dec 2026. There was a second copy of this
+            * drawn for anybody viewing as him, with its own wording, which is
+            * how "It is Monday" survived on a Thursday after the real box had
+            * been reworded. Same box now; the answer refuses. */}
+          {view === 'broker' && <BrokerWeek deals={askThisWeek} readOnly={readOnly} />}
 
           {/* "WHERE MY DEALS ARE" CAME OFF THIS PAGE - 3 Dec 2026.
             *
@@ -1103,6 +1148,7 @@ export default function TodayPlan({
                 </span>
                 <span className="rounded-full border border-line bg-page px-2 py-px
                                  text-[12px] font-extrabold text-muted">{withCredit.length}</span>
+                <WhatIsThisBox says="Files you have sent us that we are working on." />
               </div>
               <p className="mb-2 text-[12.6px] text-muted">
                 Sent, and on somebody&rsquo;s desk. Flag one if it has to jump the queue.
@@ -1148,6 +1194,7 @@ export default function TodayPlan({
                 </span>
                 <span className="rounded-full border border-chase-edge bg-chase-bg px-2 py-px
                                  text-[12px] font-extrabold text-chase">{clientHas.length}</span>
+                <WhatIsThisBox says="We asked the client for documents and nothing has come back. Red at two weeks." />
               </div>
               <p className="mb-2 text-[12.6px] text-muted">
                 Nobody here can move these. Only you can ask.
@@ -1187,16 +1234,20 @@ export default function TodayPlan({
             * The one number worth acting on is still here: somebody carrying
             * far more than the team average, which shows as one line and only
             * when it is true. */}
-          {/* YESTERDAY, ACROSS THE BUSINESS went from the admin page on
-            * 12 Nov 2026. What the credit team closed yesterday is on each of
-            * their rows in The credit team this morning, where it belongs to a
-            * person rather than floating as a list. A broker keeps theirs. */}
+        </div>
+
+        <div className="w-full lg:w-[330px] lg:flex-none">
+          {/* WHAT WE DID, ON THE RIGHT - 4 Dec 2026.
+            *
+            * These two were approved on the mock as the right-hand column and
+            * I built one of them, in the wrong column. Fabio: "see this si what
+            * we mocked!!!!! stop not copying the Mock!!!"
+            *
+            * The page reads left to right: what you do, then what we have done.
+            * Putting our half underneath his made it look like more of his
+            * list. */}
           {view === 'broker' && (
             <Card>
-              {/* 3 Dec 2026: "What we did yesterday". The box is us reporting
-                  back to him, and the old title made it sound like a log he was
-                  supposed to keep. Fabio: "like the right hand side saying we
-                  did this yesrfay or completed this week kind of thning". */}
               <div className="mb-1 flex items-center gap-2">
                 <span className="text-[15.5px] font-bold tracking-[-.2px] text-ink">
                   What we did yesterday
@@ -1205,6 +1256,7 @@ export default function TodayPlan({
                   <span className="rounded-full border border-done-edge bg-done-bg px-2 py-px
                                    text-[12px] font-extrabold text-done">{brokerYesterday.length}</span>
                 )}
+                <WhatIsThisBox says="What we did on your files yesterday." />
               </div>
               {brokerYesterday.length === 0
                 ? <div className={SOFT}>Nothing closed on {dayMonth(yesterdayDate)}.</div>
@@ -1217,20 +1269,54 @@ export default function TodayPlan({
                 ))}
             </Card>
           )}
-        </div>
 
-        <div className="w-full lg:w-[330px] lg:flex-none">
+          {/* AND THE WEEK. Monday to today, the same three stamps. */}
+          {view === 'broker' && (
+            <Card>
+              <div className="mb-1 flex items-center gap-2">
+                <span className="text-[15.5px] font-bold tracking-[-.2px] text-ink">
+                  What we finished this week
+                </span>
+                {finishedWeek.length > 0 && (
+                  <span className="rounded-full border border-done-edge bg-done-bg px-2 py-px
+                                   text-[12px] font-extrabold text-done">{finishedWeek.length}</span>
+                )}
+                <WhatIsThisBox says="Your files we finished and handed back this week." />
+              </div>
+              {finishedWeek.length === 0
+                ? <div className={SOFT}>Nothing of yours has come back to you yet this week.</div>
+                : finishedWeek.slice(0, 8).map((y, i) => (
+                  <Row key={i}>
+                    <span className="text-done">&#10003;</span>
+                    <Link href={`/deals/${y.id}`} className="flex-1 font-semibold hover:underline">{y.name}</Link>
+                    <span className={SOFT}>{y.what}{y.who ? ` · ${y.who}` : ''}</span>
+                  </Row>
+                ))}
+            </Card>
+          )}
           {/* START SOMETHING. 12 Nov 2026, Fabio: the New deal card button
             * "must work" - so it opens the form rather than dropping somebody
             * on the deals list to hunt for it. See app/(app)/deals/page.tsx. */}
-          {view === 'broker' && !readOnly && (
+          {/* DRAWN WHILE YOU WATCH, AND INERT - 4 Dec 2026. It used to vanish
+            * for the viewer, which is one more way his page was not his page.
+            * The button is there; following it would open a new deal under
+            * YOUR name, so while viewing it is a span and not a link. */}
+          {view === 'broker' && (
             <Card>
               <div className={CAP}>Start something</div>
+              {readOnly ? (
+                <span className="inline-block cursor-default rounded-[9px] bg-brand-ink px-3.5 py-2
+                                 text-[12.5px] font-bold text-page opacity-40"
+                      title="Only the broker can start one of his own">
+                  + New deal card
+                </span>
+              ) : (
               <Link href="/deals?new=1"
                 className="inline-block rounded-[9px] bg-brand-ink px-3.5 py-2 text-[12.5px]
                            font-bold text-page">
                 + New deal card
               </Link>
+              )}
               <p className="mt-2 text-[11.5px] text-faint">
                 It lands on your name and in our queue.
               </p>

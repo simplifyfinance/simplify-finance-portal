@@ -8,6 +8,7 @@ import { whereItIs } from '@/lib/the-run-through'
 import { money } from '@/lib/money'
 import { useState } from 'react'
 import { dealMatches } from '@/lib/deal-search'
+import WhatIsThisBox from '@/components/WhatIsThisBox'
 
 // IT IS MONDAY - WHAT IS COMING THIS WEEK?
 //
@@ -37,9 +38,14 @@ const ON: Record<AnswerKey, string> = {
 const WORD: Record<AnswerKey, string> = { this: 'This week', next: 'Next', client: 'Client' }
 const KEYS: AnswerKey[] = ['this', 'next', 'client']
 
-export default function BrokerWeek({ deals, now = new Date(), onAnswered }: {
+export default function BrokerWeek({ deals, now = new Date(), readOnly = false, onAnswered }: {
   deals: any[]
   now?: Date
+  /** Somebody is looking at his page. SAME BOX, refused answer - 4 Dec 2026.
+    * There used to be a second copy of this card drawn for the viewer, with
+    * its own wording, which is how "It is Monday" survived on a Thursday after
+    * the real one had been reworded. */
+  readOnly?: boolean
   /** Told after each answer, so the page can move its own counters. */
   onAnswered?: () => void
 }) {
@@ -72,6 +78,7 @@ export default function BrokerWeek({ deals, now = new Date(), onAnswered }: {
         </span>
         <span className="rounded-full border border-done-edge bg-done-bg px-2 py-px
                          text-[12px] font-extrabold text-done">{all.length}</span>
+        <WhatIsThisBox says="Deals you have not given us a date for yet." />
       </div>
 
       <p className="mb-3 text-[12.6px] leading-relaxed text-muted">
@@ -122,8 +129,12 @@ export default function BrokerWeek({ deals, now = new Date(), onAnswered }: {
             <span className="flex flex-none gap-[5px]">
               {KEYS.map(k => (
                 <button key={k} type="button"
-                        disabled={busy === String(d.id)}
-                        onClick={async () => { await say(d.id, k); onAnswered?.() }}
+                        disabled={busy === String(d.id) || readOnly}
+                        title={readOnly ? 'Only the broker can answer his own week' : undefined}
+                        onClick={async () => {
+                          if (readOnly) return
+                          await say(d.id, k); onAnswered?.()
+                        }}
                         className={`${BTN} ${said === k ? ON[k] : OFF}`}>
                   {WORD[k]}
                 </button>
@@ -149,7 +160,9 @@ export default function BrokerWeek({ deals, now = new Date(), onAnswered }: {
             Told the team
           </span>
         ) : (
-          <button type="button" disabled={week.busy} onClick={() => { week.say() }}
+          <button type="button" disabled={week.busy || readOnly}
+                  title={readOnly ? 'Only the broker can answer his own week' : undefined}
+                  onClick={() => { if (!readOnly) week.say() }}
                   className="rounded-[10px] bg-ink px-[17px] py-2 text-[13.5px] font-semibold
                              text-page disabled:opacity-60">
             {week.busy ? 'Saving' : 'That is my week'}

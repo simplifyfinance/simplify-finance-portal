@@ -19,8 +19,12 @@ import { dealMatches } from '@/lib/deal-search'
 // not started on. Same dealMatches() the Deals board uses, so an underscore in
 // a name is still a space.
 
-export default function SendUsAFile({ deals, onSent }: {
+export default function SendUsAFile({ deals, readOnly = false, onSent }: {
   deals: Array<{ id: string; deal_name?: string; where?: string }>
+  /** Somebody is looking at his page. SAME SCREEN, refused write - 4 Dec 2026.
+    * Fabio: "I see what he sees. Otherwise there's no fucking point of me
+    * seeing what he sees if I'm seeing different things." */
+  readOnly?: boolean
   onSent: () => void
 }) {
   const [look, setLook] = useState('')
@@ -32,6 +36,10 @@ export default function SendUsAFile({ deals, onSent }: {
   const shown = q ? deals.filter(d => dealMatches(d, q)) : deals
 
   async function send(id: string, name: string) {
+    // NOT YOUR PAGE, NOT YOUR HAND-OVER. One guard at the single door, which
+    // is the rule TodayPlan's save() has always used - never a different
+    // screen for the person looking.
+    if (readOnly) return
     setBusy(id); setErr('')
     try {
       const res = await fetch('/api/allocate-credit-officer', {
@@ -95,7 +103,8 @@ export default function SendUsAFile({ deals, onSent }: {
               Sent to {done[d.id]}
             </span>
           ) : (
-            <button type="button" disabled={busy === d.id}
+            <button type="button" disabled={busy === d.id || readOnly}
+              title={readOnly ? 'Only Keanen can send his own files' : undefined}
               onClick={() => void send(d.id, String(d.deal_name || 'That file'))}
               className="flex-none rounded-[9px] bg-ink px-3.5 py-1.5 text-[12.5px] font-bold
                          text-page disabled:opacity-40">
