@@ -1,0 +1,91 @@
+// WHAT IS STILL CREDIT'S.
+//
+// 3 Dec 2026. Mel's list carried Leeanne Jordan, lodged and waiting to settle.
+// Catherine: "the clients who have been lodged are still populating in the
+// girls list... can the BOT recognise once something goes formal that it
+// doesn't show for them?"
+//
+// Fabio set the line: "Rules stay in the list until they go formal, just in
+// case they need to address any MIRs. Anything past formal can go. Credit has
+// nothing to do with that file anymore."
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'fs'
+import { stillCredits, creditsOpenFiles } from './credits-open-files'
+
+const deal = (over: any = {}) => ({
+  id: 'd1',
+  deal_name: 'Leeanne & Shane Jordan - OO Refinance',
+  assigned_credit_officer: 'mel',
+  ...over,
+})
+
+describe('where the line is', () => {
+  it('keeps a lodged file, because the MIRs are hers to answer', () => {
+    expect(stillCredits(deal({ lodged_at: '2026-11-28T00:00:00Z' }))).toBe(true)
+  })
+
+  it('drops it the moment it is formally approved', () => {
+    expect(stillCredits(deal({
+      lodged_at: '2026-11-28T00:00:00Z',
+      formal_approval_at: '2026-12-02T00:00:00Z',
+    }))).toBe(false)
+  })
+
+  it('keeps everything before lodgement, which was never in question', () => {
+    expect(stillCredits(deal())).toBe(true)
+    expect(stillCredits(deal({ preapproval_at: '2026-11-20T00:00:00Z' }))).toBe(true)
+  })
+
+  it('still drops settled and lost, as it always did', () => {
+    expect(stillCredits(deal({ settled_at: '2026-12-01T00:00:00Z' }))).toBe(false)
+    expect(stillCredits(deal({ status: 'lost' }))).toBe(false)
+  })
+
+  it('says no to nothing at all rather than falling over', () => {
+    expect(stillCredits(null)).toBe(false)
+    expect(stillCredits(undefined)).toBe(false)
+  })
+
+  it('treats an empty date as no date', () => {
+    // A blank string in a timestamp column is not a formal approval.
+    expect(stillCredits(deal({ formal_approval_at: '' }))).toBe(true)
+    expect(stillCredits(deal({ formal_approval_at: '   ' }))).toBe(true)
+  })
+})
+
+describe('one officer’s open files', () => {
+  const book = [
+    deal({ id: 'a', lodged_at: '2026-11-28T00:00:00Z' }),
+    deal({ id: 'b', formal_approval_at: '2026-12-02T00:00:00Z' }),
+    deal({ id: 'c', assigned_credit_officer: 'katie' }),
+    deal({ id: 'd', settled_at: '2026-12-01T00:00:00Z' }),
+    deal({ id: 'e' }),
+  ]
+
+  it('is hers, and still hers to do', () => {
+    expect(creditsOpenFiles(book, 'mel').map(d => d.id)).toEqual(['a', 'e'])
+  })
+
+  it('is empty for nobody', () => {
+    expect(creditsOpenFiles(book, '')).toEqual([])
+    expect(creditsOpenFiles(book, null)).toEqual([])
+  })
+})
+
+describe('the three screens ask the one question', () => {
+  // The whole point of the file. Her list, her count and her own Today page
+  // were three filters that had to agree and were free not to.
+  const code = (p: string) => readFileSync(p, 'utf8')
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^[ \t]*\/\/.*$/gm, '')
+
+  it('the band, the count and her own screen all call it', () => {
+    const dash = code('app/(app)/dashboard/page.tsx')
+    const today = code('components/TodayPlan.tsx')
+    expect(dash).toContain('stillCredits')
+    expect(today).toContain('stillCredits')
+    // The old wording, written out by hand in two places.
+    expect(dash).not.toContain("!d.settled_at && d.status !== 'lost'")
+  })
+})

@@ -19,6 +19,7 @@ import { daysWaiting, waitedWords, oldestFirst } from '@/lib/how-long-waiting'
 // first word, so "Fabio De Castro".toLowerCase() never equals "fabio".
 // See scripts/check-broker-keys.sh, which failed this file on the first run.
 import { sameBroker } from '@/lib/broker-key'
+import { stillCredits } from '@/lib/credits-open-files'
 import { whyNoPlan, lastWorkdayBefore } from '@/lib/the-week'
 import YesterdayDid from '@/components/YesterdayDid'
 import {
@@ -232,7 +233,10 @@ export default function TodayPlan({
   // have the same file counted twice on one screen by two people.
   const mine = useMemo<PlanDeal[]>(() => {
     const base = meOfficerId
-      ? deals.filter(d => d.assigned_credit_officer === meOfficerId)
+      // PAST FORMAL IS NOT HERS. 3 Dec 2026 - the same rule her band and her
+      // count use, so her own screen cannot show a file the board has dropped.
+      // See lib/credits-open-files.ts.
+      ? deals.filter(d => d.assigned_credit_officer === meOfficerId).filter(stillCredits)
       : brokerKey
         ? deals.filter(d => sameBroker(d.assigned_broker, brokerKey))
                .filter(d => !creditHasIt(d))

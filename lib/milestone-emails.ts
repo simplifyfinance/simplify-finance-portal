@@ -260,12 +260,28 @@ function readiness(deal: any, t: MilestoneTemplate): { state: MenuState; note: s
       : { state: 'ready', note: `approved ${when(deal.formal_approval_at)}` }
   }
 
-  // READY FROM THE OFFER BEING ACCEPTED UNTIL FORMAL APPROVAL LANDS.
+  // READY FROM LODGEMENT UNTIL FORMAL APPROVAL LANDS.
   //
-  // There is no conditional_approval_at column and this does not need one: a
-  // conditional approval sits between an accepted offer and a formal approval,
-  // and both of those are already recorded. Adding a date somebody has to
-  // remember to fill in would be a third thing that goes stale.
+  // 3 Dec 2026. It used to wait for an accepted offer, which tied it to a
+  // purchase. Catherine moved a deal to pre-approved trying to unlock it and
+  // asked what the trigger was. Fabio, reading that:
+  //
+  //   "An accepted offer shouldn't unlock conditional approval. The minute I
+  //    move a deal box to lodged, a conditional approval template will be
+  //    available, regardless of what the deal type is."
+  //
+  // AND THE TWO ARE NOT A SEQUENCE. "There's no such thing as conditionally
+  // approved and pre-approved." A pre-approval is a purchase, and the team moves
+  // that card to pre-approval. A conditional approval is a lender's conditions
+  // on a lodged file - usually a refinance - and the card STAYS IN LODGED.
+  // Nothing here writes a date or moves a stage, and
+  // lib/a-conditional-approval-moves-nothing.test.ts is there to keep it that
+  // way: sending an email is not the same act as recording a decision.
+  //
+  // THE DEAL TYPE IS NOT CHECKED, deliberately. Fabio: "my team should know
+  // that if it's a sale, if it's a purchase, they just get a pre-approval." The
+  // portal offers the template; the person choosing knows which deal they are
+  // on, and a rule guessing at it would be wrong on the day it mattered.
   //
   // It can be sent more than once - a lender adds a condition, or the first one
   // went before the letter arrived - so a sent one still reads as ready.
@@ -273,17 +289,33 @@ function readiness(deal: any, t: MilestoneTemplate): { state: MenuState; note: s
     if (deal?.formal_approval_at) {
       return { state: 'not_yet', note: 'already formally approved' }
     }
-    if (!deal?.offer_accepted_at) return { state: 'not_yet', note: 'no offer accepted yet' }
+    if (!deal?.lodged_at) return { state: 'not_yet', note: 'not lodged yet' }
     return already
       ? { state: 'ready', note: `${sentNote} \u00b7 can be sent again` }
-      : { state: 'ready', note: `offer accepted ${when(deal.offer_accepted_at)}` }
+      : { state: 'ready', note: `lodged ${when(deal.lodged_at)}` }
   }
 
+  // ALSO FROM LODGEMENT. 3 Dec 2026, Fabio to Catherine:
+  //
+  //   "If you want the deal marked as pre-approved we just issue the
+  //    pre-approval template and move the deal card to pre-approved."
+  //
+  // The email comes FIRST and the card moves after, so waiting for the card to
+  // have moved was asking for the second half before the first. It used to need
+  // preapproval_at, which is set by a person pressing Mark as preapproved.
+  //
+  // The two templates now unlock at the same moment and the person picks: a
+  // purchase gets the pre-approval and the card moves, a lodged file with
+  // conditions gets the conditional and the card stays put. Neither one is a
+  // step towards the other.
   if (t.id === 'preapproval') {
-    if (!deal?.preapproval_at) return { state: 'not_yet', note: 'no pre-approval recorded' }
-    return already
-      ? { state: 'sent', note: sentNote }
-      : { state: 'ready', note: `pre-approved ${when(deal.preapproval_at)}` }
+    if (!deal?.lodged_at && !deal?.preapproval_at) {
+      return { state: 'not_yet', note: 'not lodged yet' }
+    }
+    if (already) return { state: 'sent', note: sentNote }
+    return deal?.preapproval_at
+      ? { state: 'ready', note: `pre-approved ${when(deal.preapproval_at)}` }
+      : { state: 'ready', note: `lodged ${when(deal.lodged_at)}` }
   }
 
   // THE SETTLEMENT FIVE ASK THE DEAL, like the formal approval does.

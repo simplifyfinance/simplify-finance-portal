@@ -1,6 +1,7 @@
 import { everyRow } from '@/lib/the-whole-book'
 import { threeDays } from '@/lib/the-credit-day'
 import { askOn } from '@/lib/a-slot-each'
+import { stillCredits } from '@/lib/credits-open-files'
 import { brokerKey as bk } from '@/lib/broker-key'
 import { createSupabaseServer } from '@/lib/supabase-server'
 import { realDealsOnly, REAL_DEALS_OR } from '@/lib/test-deal'
@@ -375,8 +376,11 @@ export default async function Dashboard(
     weekday: 'long', day: 'numeric', month: 'long',
   })
 
+  // SAME QUESTION THE LIST ASKS. 3 Dec 2026 - this counted to settlement while
+  // the rule is now formal, and a count that disagrees with the list beside it
+  // is how "62 files open" stops being believed. See lib/credits-open-files.ts.
   const openFor = (officerId: string) => (deals || []).filter((d: any) =>
-    d.assigned_credit_officer === officerId && d.status !== 'lost' && !d.settled_at).length
+    d.assigned_credit_officer === officerId && stillCredits(d)).length
 
   // THE ONE SLOT THIS PERSON HAS USED TODAY, wherever it is.
   //
@@ -409,7 +413,10 @@ export default async function Dashboard(
     const officerName = new Map(officers.map(o => [String(o.id), o.name as string]))
     return (deals || [])
       .filter((d: any) => bk(d.assigned_broker) === me)
-      .filter((d: any) => d.assigned_credit_officer && !d.settled_at && d.status !== 'lost')
+      // AND IT ASKS THE SAME QUESTION. Once a file is past formal it is not
+      // credit's any more, so "your files with credit" must not still be
+      // listing it as though somebody there is working on it.
+      .filter((d: any) => d.assigned_credit_officer && stillCredits(d))
       .map((d: any) => {
         const oid = String(d.assigned_credit_officer)
         const a = askOn(d, today)
@@ -456,7 +463,7 @@ export default async function Dashboard(
       plan: row || null,
       openDeals: (deals || [])
         .filter((d: any) => d.assigned_credit_officer === o.id)
-        .filter((d: any) => !d.settled_at && d.status !== 'lost')
+        .filter((d: any) => stillCredits(d))
         .map((d: any) => ({
           id: String(d.id),
           deal_name: d.deal_name,
