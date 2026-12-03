@@ -352,12 +352,28 @@ describe('deals recorded before the change still read', () => {
 })
 
 describe('the id reaches the email at all', () => {
-  it('the BC puts it on the payload the email reads', () => {
+  // EVERY PLACE THAT BUILDS THE LIST, NOT THE FIRST ONE IN THE FILE.
+  //
+  // 3 Dec 2026. This read the first `ffProperties:` it found and checked the
+  // 200 characters after it. A second one was added above it that afternoon -
+  // the same list, handed to the readiness check so it stops reporting every
+  // split as having no property - and this failed on a change that was right.
+  //
+  // A check anchored on "whichever comes first" is a check that breaks when
+  // somebody adds a line. So it finds every place the list is built from the
+  // fact find and insists that all of them carry the id.
+  it('every list the BC builds from the fact find carries the id', () => {
     const ui = readFileSync('app/(app)/deals/[id]/BCForm.tsx', 'utf8')
-    const at = ui.indexOf('ffProperties:')
-    expect(at).toBeGreaterThan(-1)
-    // Without the id on this list there is nothing for propertyOf to resolve
-    // against, and every card collapses into one.
-    expect(ui.slice(at, at + 200)).toContain('id:')
+    const sites: number[] = []
+    for (let i = ui.indexOf('(ff.properties || []).map('); i !== -1;
+         i = ui.indexOf('(ff.properties || []).map(', i + 1)) sites.push(i)
+
+    expect(sites.length).toBeGreaterThan(0)
+    for (const at of sites) {
+      // Without the id on this list there is nothing for propertyOf to resolve
+      // against, and every card collapses into one.
+      expect(ui.slice(at, at + 200)).toContain('id:')
+      expect(ui.slice(at, at + 200)).toContain('address:')
+    }
   })
 })

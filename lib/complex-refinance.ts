@@ -25,7 +25,7 @@
 import { money, readMoney } from './money'
 import { securityIdsOf, canHaveManySecurities } from './securities'
 import { andList } from './and-list'
-import { purposeLabel, purposeOf, fundsUsedFor, offsetLine } from './debt-recycling'
+import { purposeLabel, purposeOf, fundsUsedFor } from './debt-recycling'
 
 const txt = (v: any) => String(v ?? '').trim()
 const num = (v: any): number => readMoney(v) || 0
@@ -349,11 +349,20 @@ export const ACCOUNTANT_NOTE =
   'How these loans are treated in your tax return is a matter for your accountant, and we would ' +
   'encourage you to speak with them before we proceed. This is not tax advice.'
 
-export function aboutThisStructure(bc: any): string[] {
-  const lines = [
+// ONE LINE, AND IT IS THE ONE HE KEPT.
+//
+// 3 Dec 2026. This box also printed where the offset accounts sit, naming every
+// split that had one - on Kevin Keys that came out as four loans and four full
+// addresses in a single sentence. Fabio, reading it: "leave the wording, remove
+// the rest, all of the offset account related."
+//
+// offsetLine() itself is untouched and still used by the debt recycling email,
+// where the offset IS the point of the structure. Here it was description for
+// its own sake: the client already has a card per property above this box with
+// their splits in it, and repeating all four addresses in prose adds nothing
+// they have not just read.
+export function aboutThisStructure(_bc?: any): string[] {
+  return [
     'Each split has been kept separate so that the original purpose of those funds stays clear.',
   ]
-  const offset = offsetLine(bc)
-  if (offset) lines.push(offset)
-  return lines
 }

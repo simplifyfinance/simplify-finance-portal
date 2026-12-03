@@ -1484,7 +1484,25 @@ export default function BCForm({ deal, onDataChange, onStageChange, userRole, on
   // just shorter, so the broker has to be told before he presses send.
   // Fabio, 8 Sep 2026: "the broker needs to see it is wrong before sending."
   // Advisory only. It never stops anybody sending anything.
-  const missingBoxes = missingForEmail(template, buildBcData())
+  // THE SAME LIST THE EMAIL GETS, OR THE WARNING IS A LIE.
+  //
+  // 3 Dec 2026. Fabio, looking at Kevin Keys: "that red sign makes no sense
+  // because all the splits are in the email."
+  //
+  // He was right, and it was not one bad split - it was all of them, on every
+  // Complex Refinance since 12 Oct. A split points at a property by id, and
+  // propertyOf() resolves that id against bc.ffProperties. The email is handed
+  // that list in its payload; buildBcData() has never carried it, because the
+  // BC holds no property of its own and must not invent one. So the check asked
+  // a question with the answer sheet taken away and reported every split as
+  // having no property while the email printed all four addresses.
+  //
+  // Built from the fact find here, the same way and in the same shape as the
+  // email payload builds it, so the two cannot disagree about what is missing.
+  const ffPropsForCheck = (ff.properties || []).map((pr: any) => ({
+    id: pr?.id || '', address: pr?.address || '', value: pr?.value || '',
+  }))
+  const missingBoxes = missingForEmail(template, { ...buildBcData(), ffProperties: ffPropsForCheck })
 
   // WHAT A SCENARIO CHANGE WOULD COST, while it can still be stopped. Null the
   // rest of the time, and then nothing is asked. See lib/scenario-change.ts.

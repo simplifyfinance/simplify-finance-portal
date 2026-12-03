@@ -160,10 +160,21 @@ describe('the words', () => {
     expect(everything.toLowerCase()).not.toContain('deductib')
   })
 
-  it('names the offsets where somebody has ticked them', () => {
-    expect(aboutThisStructure(bc).join(' ')).toContain('Your offset account sits against Home loan,')
-    expect(aboutThisStructure({ ...bc, offsetSplits: [] }).join(' ').toLowerCase())
-      .not.toContain('offset')
+  // IT USED TO NAME THEM. 3 Dec 2026, Kevin Keys: four splits with offsets
+  // produced one sentence carrying four loans and four full addresses, directly
+  // under the property cards that had just said the same thing.
+  //
+  // Fabio: "leave the wording, remove the rest, all of the offset account
+  // related." The debt recycling email still names them, because there the
+  // offset is the point of the structure rather than a detail about it.
+  it('says nothing about offsets at all', () => {
+    expect(aboutThisStructure(bc).join(' ').toLowerCase()).not.toContain('offset')
+    expect(aboutThisStructure(bc)).toHaveLength(1)
+  })
+
+  it('and the one line it does say is his', () => {
+    expect(aboutThisStructure(bc)[0])
+      .toBe('Each split has been kept separate so that the original purpose of those funds stays clear.')
   })
 
   it('and the scenario knows its own name', () => {
