@@ -63,6 +63,12 @@ const NOT_CLIENT_FACING: Record<string, string> = {
   // purchase-handover builds a PDF for the credit team and the file; no client
   // is sent it, which is the whole reason it holds the submission notes.
   'lib/the-loan-now.ts':            'builds the loan details; the offer accepted email that prints them carries the notice',
+  // 3 Dec 2026. Same shape, and for the same reason. every-split-in-the-email
+  // builds a line per split for the formal approval and the offer accepted
+  // emails - BOTH of which carry the notice already, through ctx.rateNotice.
+  // milestone-email-parts draws those lines; it is the paper, not the words.
+  'lib/every-split-in-the-email.ts': 'builds a line per split; both emails that print them carry the notice',
+  'lib/milestone-email-parts.ts':    'draws the pieces those emails are made of; the emails carry the notice',
   'lib/purchase-handover.ts':       'the purchase handover goes to the lender and onto the file, never to a client',
   // 3 Dec 2026, AND IT IS NOT AN INTEREST RATE AT ALL. The Reviews tab prints
   // "73%" against a broker - the share of clients asked who answered. The guard

@@ -21,6 +21,10 @@
 // one thing that looks the same everywhere.
 
 import { FONT } from './email-shell'
+import { splitWords, type LoanBlock, type SplitLine } from './every-split-in-the-email'
+
+// Whole dollars, the way every other figure in these emails is written.
+const money = (n: number): string => '$' + Math.round(n).toLocaleString('en-AU')
 
 export const INK = '#1a1a1a'
 export const BODY = '#3d3d3a'
@@ -228,4 +232,77 @@ export function strip(html: string): string {
     .replace(/&nbsp;/g, ' ').replace(/&mdash;/g, '—').replace(/&rsquo;/g, '’')
     .replace(/&amp;/g, '&').replace(/&#10003;/g, '')
     .replace(/\s+/g, ' ').trim()
+}
+
+// EVERY SPLIT, ONE ROW EACH - 3 Dec 2026.
+//
+// The block this replaces printed the FIRST split's rate, type and term and
+// worked the repayment out on the whole balance, so a two split deal was told a
+// rate that covered half its loan and a repayment $162 a month too high. See
+// lib/every-split-in-the-email.ts for the arithmetic and the deal it came from.
+//
+// A deal with one split draws exactly what it drew before - the same five
+// labels through detailTable() - so the email nearly everybody gets is
+// unchanged. Only a deal that actually has splits grows rows.
+export function splitTable(block: LoanBlock): string {
+  if (block.lines.length === 0) return ''
+
+  // ONE LOAN, AND NOTHING TO GROUP. The old shape, kept on purpose.
+  if (block.single) {
+    const l = block.lines[0]
+    return detailTable([
+      { label: 'Product', value: l.product },
+      { label: 'Interest rate', value: l.rate > 0 ? `${String(Number(l.rate.toFixed(3)))}%` : '' },
+      { label: 'Repayments', value: l.repayments },
+      { label: 'Loan term', value: l.termYears > 0 ? `${l.termYears} years` : '' },
+      { label: 'Monthly repayment', value: l.monthly === null ? '' : money(l.monthly) },
+    ].filter(it => it.value))
+  }
+
+  const row = (l: SplitLine) => `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 10px">
+<tr><td bgcolor="#ffffff" style="background-color:#ffffff;border-top:1px solid ${RULE};padding:9px 0 0;font-family:${FONT};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td bgcolor="#ffffff" valign="top" style="background-color:#ffffff;font-family:${FONT};font-size:14px;font-weight:bold;color:${INK};"><span style="color:${INK};">${l.label}</span></td>
+<td bgcolor="#ffffff" align="right" valign="top" style="background-color:#ffffff;font-family:${FONT};font-size:15px;font-weight:bold;color:${INK};"><span style="color:${INK};">${money(l.amount)}</span></td>
+</tr>
+<tr><td bgcolor="#ffffff" colspan="2" style="background-color:#ffffff;padding-top:3px;font-family:${FONT};font-size:13px;line-height:1.6;color:${BODY};"><span style="color:${BODY};">${splitWords(l)}</span></td></tr>
+${l.monthly === null ? '' : `<tr><td bgcolor="#ffffff" colspan="2" style="background-color:#ffffff;padding-top:2px;font-family:${FONT};font-size:13px;color:${BODY};"><span style="color:${BODY};">Monthly repayment <b style="color:${INK};">${money(l.monthly)}</b></span></td></tr>`}
+</table>
+</td></tr></table>`
+
+  // A TOTAL MISSING ONE OF ITS PARTS IS A WRONG NUMBER, so where one split has
+  // no repayment the total line simply does not say one.
+  const total = (words: string, amount: number, monthly: number | null) => `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:2px 0 0">
+<tr><td bgcolor="${SAND}" style="background-color:${SAND};border-radius:9px;padding:10px 12px;font-family:${FONT};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td bgcolor="${SAND}" style="background-color:${SAND};font-family:${FONT};font-size:14px;font-weight:bold;color:${INK};"><span style="color:${INK};">${words}</span></td>
+<td bgcolor="${SAND}" align="right" style="background-color:${SAND};font-family:${FONT};font-size:15px;font-weight:bold;color:${INK};"><span style="color:${INK};">${money(amount)}</span></td>
+</tr>
+${monthly === null ? '' : `<tr>
+<td bgcolor="${SAND}" style="background-color:${SAND};padding-top:3px;font-family:${FONT};font-size:13px;color:${BODY};"><span style="color:${BODY};">Total monthly repayment</span></td>
+<td bgcolor="${SAND}" align="right" style="background-color:${SAND};padding-top:3px;font-family:${FONT};font-size:14px;font-weight:bold;color:${INK};"><span style="color:${INK};">${money(monthly)}</span></td>
+</tr>`}
+</table>
+</td></tr></table>`
+
+  if (!block.byProperty) {
+    return block.lines.map(row).join('') + total('Total lending', block.amount, block.monthly)
+  }
+
+  // GROUPED BY HOUSE, which is how the rest of a complex refinance email is
+  // already grouped - so five splits over three properties reads like the page
+  // above it rather than like a new idea.
+  const address = (a: string) =>
+    `<p style="margin:14px 0 6px;font-family:${FONT};font-size:14.5px;font-weight:bold;color:${INK};"><span style="color:${INK};">${a}</span></p>`
+
+  return block.groups
+    .map(g => address(g.property) + g.lines.map(row).join('')
+      + total('Against this property', g.amount, g.monthly))
+    .join('')
+    + `<div style="height:8px;line-height:8px;font-size:8px;">&nbsp;</div>`
+    + total('Total lending, all properties', block.amount, block.monthly)
 }

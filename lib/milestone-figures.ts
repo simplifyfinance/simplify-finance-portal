@@ -256,30 +256,10 @@ export function missingFigures(deal: any): string[] {
 
 export type LoanDetail = { label: string; value: string }
 
-// Product, rate, repayment type, term and monthly repayment - off the lending
-// option THIS DEAL is with, which after 29 Sep is the clients' own choice where
-// they made one. A detail with nothing recorded is left out rather than printed
-// blank: six labels and three answers reads as a broken email.
-export function loanDetails(deal: any, option: any, splits: any[]): LoanDetail[] {
-  const out: LoanDetail[] = []
-  const add = (label: string, value: any) => {
-    const v = String(value ?? '').trim()
-    if (v) out.push({ label, value: v })
-  }
-  const first = (splits || [])[0] || {}
-  add('Product', option?.productName)
-  // THE MODULES FIRST, THEN THE SPLITS.
-  //
-  // 28 Oct 2026. A lender priced on its splits has empty rate modules, and this
-  // printed a product, a repayment type and no rate - on the same deal whose
-  // lending options email had shown the rate perfectly, because that email
-  // reads the splits. Two places to look and only one of them was looked at.
-  add('Interest rate', rateOf(option) || rateFromSplits(splits))
-  add('Repayments', first.repaymentType)
-  add('Loan term', first.termYears ? `${first.termYears} years` : '')
-  add('Monthly repayment', monthlyOf(option))
-  return out
-}
+// loanDetails() WAS HERE. 3 Dec 2026, deleted with loanDetailsNow() for the
+// same reason: it read `(splits || [])[0]` for the repayment type and the term,
+// so a deal with two splits was described by one of them. Nothing calls it.
+// See lib/every-split-in-the-email.ts.
 
 // The rate from whichever module the broker switched on. Two switched on and
 // disagreeing prints nothing: there is no way to know which one a given split

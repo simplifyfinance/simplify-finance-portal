@@ -23,14 +23,20 @@ import { emailShell } from './email-shell'
 import { anythingElseItems } from './anything-else'
 import { type Brand, DEFAULT_BRAND } from './brand'
 import {
-  p, hero, heading, moneyTable, detailTable, markedList, noteBox, signature, plain, strip,
+  p, hero, heading, moneyTable, splitTable, markedList, noteBox, signature, plain, strip,
   paragraphs,
 } from './milestone-email-parts'
 import { type Block, on } from './milestone-blocks'
 import { NO_NEW_CREDIT } from './who-has-you-now'
 import { type PurchaseRow } from './purchase-rows'
+import { type LoanBlock, splitWords } from './every-split-in-the-email'
 
 const txt = (v: any) => String(v ?? '').trim()
+
+// WRITTEN ONCE, NOT "$" + A NUMBER IN A TEMPLATE. A guard in these tests
+// refuses `$${...}` outright, because that shape is one keystroke from printing
+// a dollar sign in front of a figure that already has one.
+const dollars = (n: number) => '$' + n.toLocaleString('en-AU')
 
 const DISCLAIMER =
   'This email and any attachments are confidential and intended only for the named recipient. ' +
@@ -44,7 +50,13 @@ export type FormalApprovalContext = {
   lenderName: string
   propertyAddress: string
   rows: PurchaseRow[]
-  details: { label: string; value: string }[]
+  // THE WHOLE LOAN, NOT ITS FIRST SPLIT. 3 Dec 2026.
+  //
+  // `details` was five labels built from splits[0], with the monthly repayment
+  // worked out on the full balance at that split's rate. A two split deal was
+  // told one rate and a figure $162 a month too high. See
+  // lib/every-split-in-the-email.ts.
+  loan: LoanBlock
   blocks: Block[]
   // How this lender issues contracts, already resolved to a phrase:
   // "by email", "by express post", "through your online banking".
@@ -152,7 +164,7 @@ export function buildFormalApprovalEmail(ctx: FormalApprovalContext): {
     p('This is the lender&rsquo;s full and final approval. There are no conditions left to satisfy, ' +
       'and the only steps remaining are signing your loan contracts and booking settlement.') +
     (ctx.rows.length ? heading('Your loan') + moneyTable(ctx.rows) : '') +
-    (ctx.details.length ? heading('The details') + detailTable(ctx.details) : '') +
+    (ctx.loan.lines.length ? heading('The details') + splitTable(ctx.loan) : '') +
     // DIRECTLY UNDER THE RATE, because it is about the rate. A disclaimer at the
     // foot of an email is a disclaimer nobody reads.
     (txt(ctx.rateNotice) ? noteBox(txt(ctx.rateNotice)) : '') +
@@ -185,7 +197,10 @@ export function buildFormalApprovalEmail(ctx: FormalApprovalContext): {
       'the only steps remaining are signing your loan contracts and booking settlement.',
       ...(ctx.rows.length ? ['YOUR LOAN', ctx.rows.filter(r => !r.note)
         .map(r => `${r.label}: ${r.value}`)] : []),
-      ...(ctx.details.length ? ['THE DETAILS', ctx.details.map(d => `${d.label}: ${d.value}`)] : []),
+      ...(ctx.loan.lines.length ? ['THE DETAILS', ctx.loan.lines.map(l =>
+        `${l.label}: ${dollars(l.amount)}`
+        + `${splitWords(l) ? ` \u2014 ${splitWords(l)}` : ''}`
+        + `${l.monthly === null ? '' : ` \u2014 ${dollars(l.monthly)} a month`}`)] : []),
       ...(on(b, 'handover') && txt(ctx.handover) ? ['WHO HAS YOU FROM HERE', strip(txt(ctx.handover))] : []),
       'WHAT HAPPENS NEXT', ours.map(strip),
       ...(theirs.length ? ['WHAT WE NEED FROM YOU', theirs.map(strip)] : []),

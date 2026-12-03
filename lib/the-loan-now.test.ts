@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  seedFrom, loanNow, monthlyRepayment, rateWords, termWords, repaymentWords,
-  loanDetailsNow, INTEREST_ONLY, PRINCIPAL_AND_INTEREST,
+  seedFrom, loanNow, monthlyRepayment, rateWords, termWords, repaymentWords, INTEREST_ONLY, PRINCIPAL_AND_INTEREST,
 } from './the-loan-now'
 import { minimumRepayment } from './repayment-analysis'
 
@@ -124,29 +123,12 @@ describe('the repayment is worked out, never stored and never assumed', () => {
   })
 })
 
-describe('what the client email prints', () => {
-  it('prints the deal’s own answer, not the pre-approval’s', () => {
-    const d = deal({ offer_product: 'Flex Home Loan', offer_rate: 7.14,
-      offer_repayment_type: PRINCIPAL_AND_INTEREST, offer_term_years: 25 })
-    expect(loanDetailsNow(d)).toEqual([
-      { label: 'Product', value: 'Flex Home Loan' },
-      { label: 'Interest rate', value: '7.14%' },
-      { label: 'Repayments', value: PRINCIPAL_AND_INTEREST },
-      { label: 'Loan term', value: '25 years' },
-      { label: 'Monthly repayment',
-        value: `$${Math.round(minimumRepayment(900000, 7.14, 300)).toLocaleString('en-AU')}` },
-    ])
-  })
 
-  it('leaves a line out rather than printing a blank beside a label', () => {
-    const rows = loanDetailsNow({ contract_loan_amount: 900000 })
-    expect(rows).toEqual([])
-  })
 
-  it('never prints a zero rate or a zero term', () => {
-    const rows = loanDetailsNow(deal({ bc_data: { splits: [{ repaymentType: 'P&I' }] } }))
-    expect(rows.map(r => r.label)).toEqual(['Product', 'Repayments'])
-    expect(rateWords(deal({ bc_data: {} }))).toBe('')
-    expect(termWords(deal({ bc_data: {} }))).toBe('')
-  })
-})
+// THE loanDetails() AND loanDetailsNow() TESTS WERE HERE. 3 Dec 2026.
+//
+// Both functions are gone. They described a deal by its FIRST split - rate,
+// repayment type and term - and worked the monthly repayment out on the whole
+// balance at that split's rate. What they were proving is now proved of every
+// split, in lib/every-split-in-the-email.test.ts, against one split, the two
+// split deal this was found on, and five splits over three properties.

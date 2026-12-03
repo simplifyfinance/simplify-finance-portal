@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { milestoneRows, missingFigures, figuresAreComplete, loanDetails } from './milestone-figures'
+import { milestoneRows, missingFigures, figuresAreComplete } from './milestone-figures'
 
 // A REFINANCE KEEPS ITS FIGURES.
 //
@@ -118,40 +118,12 @@ describe('THE THREE LINES A REFINANCE PRINTS', () => {
   })
 })
 
-describe('THE INTEREST RATE', () => {
-  const splits = (rate: string) => [{ rate, repaymentType: 'P&I' }]
 
-  it('comes off the rate module where one is ticked', () => {
-    const option = { productName: 'Complete Variable', variablePI: { enabled: true, rate: '6.34' } }
-    const d = loanDetails(REFI, option, splits('6.44'))
-    expect(d.find(x => x.label === 'Interest rate')!.value).toBe('6.34% p.a. variable')
-  })
 
-  it('AND OFF THE SPLITS WHEN NO MODULE IS TICKED', () => {
-    // The fault Mellissa saw. The lending options email reads the splits and
-    // showed the rate; this read only the modules and showed nothing.
-    const option = { productName: 'Complete Variable' }
-    const d = loanDetails(REFI, option, splits('6.44'))
-    expect(d.find(x => x.label === 'Interest rate')!.value).toBe('6.44% p.a.')
-  })
-
-  it('and it does not claim fixed or variable off a split', () => {
-    // A split does not record which, and the client cares a great deal.
-    const d = loanDetails(REFI, { productName: 'X' }, splits('6.44'))
-    const v = d.find(x => x.label === 'Interest rate')!.value
-    expect(v).not.toContain('variable')
-    expect(v).not.toContain('fixed')
-  })
-
-  it('and two splits on different rates print no rate at all', () => {
-    const d = loanDetails(REFI, { productName: 'X' },
-      [{ rate: '6.44' }, { rate: '5.99' }])
-    expect(d.find(x => x.label === 'Interest rate')).toBeUndefined()
-  })
-
-  it('and nothing anywhere prints nothing, rather than a blank label', () => {
-    const d = loanDetails(REFI, { productName: 'X' }, [{ rate: '' }])
-    expect(d.find(x => x.label === 'Interest rate')).toBeUndefined()
-    expect(d.find(x => x.label === 'Product')!.value).toBe('X')
-  })
-})
+// THE loanDetails() AND loanDetailsNow() TESTS WERE HERE. 3 Dec 2026.
+//
+// Both functions are gone. They described a deal by its FIRST split - rate,
+// repayment type and term - and worked the monthly repayment out on the whole
+// balance at that split's rate. What they were proving is now proved of every
+// split, in lib/every-split-in-the-email.test.ts, against one split, the two
+// split deal this was found on, and five splits over three properties.

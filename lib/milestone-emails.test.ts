@@ -41,7 +41,12 @@ const formal = (over: any = {}) => buildFormalApprovalEmail({
   clientNames: 'Alexis and Daniel', lenderName: 'Bankwest',
   propertyAddress: '32A Rayner Avenue, Narraweena',
   rows: milestoneRows(DEAL),
-  details: [{ label: 'Product', value: 'Complete Home Loan Package' }],
+  loan: {
+    lines: [{ label: 'Loan', property: '', amount: 540000, rate: 6.55,
+              product: 'Complete Home Loan Package', repayments: 'Principal and interest',
+              termYears: 30, ioYears: 0, purpose: 'Owner occupied', monthly: 3434 }],
+    groups: [], byProperty: false, amount: 540000, monthly: 3434, single: true,
+  } as any,
   blocks: formalApprovalBlocks(DEAL, ANSWERED),
   contractsBy: 'through your online banking',
   insuranceFor: 'at least the property value',

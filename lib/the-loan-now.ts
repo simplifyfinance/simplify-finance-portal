@@ -170,23 +170,17 @@ export function termWords(deal: any): string {
   return y > 0 ? `${y} ${y === 1 ? 'year' : 'years'}` : ''
 }
 
-/**
- * THE LOAN DETAILS BLOCK, FROM THE DEAL'S OWN ANSWER.
- *
- * The same shape loanDetails() hands back in lib/milestone-figures.ts, so the
- * emails that print it do not care which one they were given. A line with
- * nothing recorded is left out: six labels and three answers reads as a broken
- * email.
- */
-export function loanDetailsNow(deal: any): { label: string; value: string }[] {
-  const out: { label: string; value: string }[] = []
-  const add = (label: string, value: string) => { if (txt(value)) out.push({ label, value }) }
-  const now = loanNow(deal)
-  add('Product', now.product)
-  add('Interest rate', rateWords(deal))
-  add('Repayments', repaymentWords(deal))
-  add('Loan term', termWords(deal))
-  const monthly = monthlyRepayment(deal)
-  add('Monthly repayment', monthly === null ? '' : `$${monthly.toLocaleString('en-AU')}`)
-  return out
-}
+// loanDetailsNow() WAS HERE, AND IT WAS THE BUG. 3 Dec 2026.
+//
+// It returned five labels built from the FIRST split - product, rate,
+// repayments, term - with the monthly repayment worked out on the whole
+// balance at that split's rate. On a two split deal that is a rate covering
+// half the loan and a repayment $162 a month too high, in writing, over a
+// broker's signature.
+//
+// Deleted rather than left sitting there, because a shortcut nobody calls is a
+// shortcut somebody calls next month. lib/every-split-in-the-email.ts answers
+// for every split on the deal, and both emails that quote a rate read it.
+//
+// loanNow() below it stays: the offer accepted SCREEN has five boxes a person
+// fills in, and five boxes is one answer by design.

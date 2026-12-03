@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { loanNow, seedFrom } from './the-loan-now'
-import { loanDetails } from './milestone-figures'
 
 // THE RATE THE CLIENT IS TOLD IS THE RATE ON THE DEAL.
 //
@@ -57,8 +56,12 @@ describe('AND THE FORMAL APPROVAL EMAIL READS IT', () => {
   const at = SEND.indexOf("} else if (template.id === 'formal_approval') {")
   const formal = SEND.slice(at, at + 2600)
 
+  // 3 Dec 2026. loanDetailsNow() answered for the FIRST split only. loanBlock()
+  // answers for every split on the deal - see lib/every-split-in-the-email.ts.
+  // Both read the offer accepted boxes first and the lending option second, so
+  // what this test was protecting is unchanged.
   it('the loan as it is now, not as it was pre-approved', () => {
-    expect(formal).toContain('details: loanDetailsNow(deal)')
+    expect(formal).toContain('loan: loanBlock(deal)')
   })
 
   it('AND IT NO LONGER READS THE LENDING OPTION DIRECTLY', () => {
@@ -67,7 +70,7 @@ describe('AND THE FORMAL APPROVAL EMAIL READS IT', () => {
 
   it('and the offer accepted email still does what it did', () => {
     const offer = SEND.slice(0, SEND.indexOf("} else if (template.id === 'formal_approval') {"))
-    expect(offer).toContain('details: loanDetailsNow(deal)')
+    expect(offer).toContain('loan: loanBlock(deal)')
   })
 })
 

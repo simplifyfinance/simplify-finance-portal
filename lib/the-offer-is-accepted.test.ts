@@ -35,10 +35,12 @@ const ctx = (over: Partial<OfferAcceptedContext> = {}): OfferAcceptedContext => 
     { label: 'Loan amount', value: '$540,000' },
     { label: 'Your contribution required', value: '$708,000' },
   ] as any,
-  details: [
-    { label: 'Product', value: 'Flex Home Loan' },
-    { label: 'Interest rate', value: '6.55%' },
-  ],
+  loan: {
+    lines: [{ label: 'Loan', property: '', amount: 540000, rate: 6.55,
+              product: 'Flex Home Loan', repayments: 'Principal and interest',
+              termYears: 30, ioYears: 0, purpose: '', monthly: 3434 }],
+    groups: [], byProperty: false, amount: 540000, monthly: 3434, single: true,
+  } as any,
   loanMoved: 'no change',
   depositPaid: '',
   blocks: offerAcceptedBlocks({}),

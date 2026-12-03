@@ -34,8 +34,8 @@ import { isPurchase, isRefinance, settlementDate } from './settlement'
 import { templateById, type TemplateId, type MilestoneTemplate } from './milestone-emails'
 import { formalApprovalBlocks, preapprovalBlocks, withOverrides, on,
          securityState, waitingOnLender, type Block, type Overrides, offerAcceptedBlocks} from './milestone-blocks'
-import { milestoneRows, loanDetails, missingFigures, shapeDisagreement } from './milestone-figures'
-import { loanDetailsNow } from './the-loan-now'
+import { milestoneRows, missingFigures, shapeDisagreement } from './milestone-figures'
+import { loanBlock } from './every-split-in-the-email'
 import { contractsByPhrase, insuredPartyName, type LenderRule, answerTo, netbankingSteps } from './lender-rules'
 import { buildFormalApprovalEmail } from './formal-approval-email'
 import { buildOfferAcceptedEmail, loanMovedLine, depositPaidLine,
@@ -413,7 +413,7 @@ export function assembleMilestoneEmail(input: AssembleInput): Assembled | null {
       // rate on the deal. These read the five boxes on the offer accepted step,
       // and fall back to the lending option only where nobody has answered.
       // See lib/the-loan-now.ts.
-      details: loanDetailsNow(deal),
+      loan: loanBlock(deal),
       // NOT FROM THE BROWSER. Both are read off the deal here, for the same
       // reason every other figure in these emails is: a number a screen can
       // send is a number a screen can get wrong.
@@ -566,10 +566,10 @@ export function assembleMilestoneEmail(input: AssembleInput): Assembled | null {
       // from before the offer was even accepted. The one email that confirms a
       // rate to a client in writing was quoting the oldest rate on the deal.
       //
-      // loanDetailsNow() reads the five boxes on offer accepted and falls back
-      // to the lending option only where nobody has answered. See
-      // lib/the-loan-now.ts.
-      details: loanDetailsNow(deal),
+      // loanBlock() reads the five boxes on offer accepted and falls back to
+      // the lending option only where nobody has answered - and it answers for
+      // EVERY split, not the first. See lib/every-split-in-the-email.ts.
+      loan: loanBlock(deal),
       blocks,
       contractsBy: phrases.contractsBy,
       insuredParty: phrases.insuredParty,

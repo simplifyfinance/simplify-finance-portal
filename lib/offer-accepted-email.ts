@@ -30,9 +30,10 @@ import { emailShell } from './email-shell'
 import { anythingElseItems } from './anything-else'
 import { type Brand, DEFAULT_BRAND } from './brand'
 import {
-  p, hero, heading, moneyTable, detailTable, markedList, noteBox, signature, plain, strip,
+  p, hero, heading, moneyTable, splitTable, markedList, noteBox, signature, plain, strip,
 } from './milestone-email-parts'
 import { type Block, on } from './milestone-blocks'
+import { type LoanBlock, splitWords } from './every-split-in-the-email'
 import { type PurchaseRow } from './purchase-rows'
 import { type LoanDetail } from './milestone-figures'
 import { contractLoan } from './contract-figures'
@@ -40,6 +41,11 @@ import { loanAmount } from './funds-to-complete'
 import { money, readMoney } from './money'
 
 const txt = (v: any) => String(v ?? '').trim()
+
+// WRITTEN ONCE, NOT "$" + A NUMBER IN A TEMPLATE. A guard in these tests
+// refuses `$${...}` outright, because that shape is one keystroke from printing
+// a dollar sign in front of a figure that already has one.
+const dollars = (n: number) => '$' + n.toLocaleString('en-AU')
 
 const DISCLAIMER =
   'This email and any attachments are confidential and intended only for the named recipient. ' +
@@ -93,7 +99,13 @@ export type OfferAcceptedContext = {
   extra: string
 
   rows: PurchaseRow[]
-  details: LoanDetail[]
+  // THE WHOLE LOAN, NOT ITS FIRST SPLIT. 3 Dec 2026.
+  //
+  // `details` was five labels built from splits[0], with the monthly repayment
+  // worked out on the full balance at that split's rate. A two split deal was
+  // told one rate and a figure $162 a month too high. See
+  // lib/every-split-in-the-email.ts.
+  loan: LoanBlock
   /** "no change", or "increased from $520,000". Worked out, never typed. */
   loanMoved: string
   /** "of which $60,000 has already been paid". Only where a deposit is recorded. */
@@ -306,7 +318,7 @@ export function buildOfferAcceptedEmail(ctx: OfferAcceptedContext): {
     // need to find $708,000 when $60,000 of it went in on exchange rings to
     // ask whether it is on top.
     (txt(ctx.depositPaid) ? p(txt(ctx.depositPaid)) : '') +
-    (ctx.details.length ? heading('Loan details') + detailTable(ctx.details) : '') +
+    (ctx.loan.lines.length ? heading('Loan details') + splitTable(ctx.loan) : '') +
     (txt(ctx.rateNotice) ? noteBox(txt(ctx.rateNotice)) : '') +
     fixed +
     p('We&rsquo;ll let you know when we have further updates, but please let us know if you have any '
@@ -336,8 +348,12 @@ export function buildOfferAcceptedEmail(ctx: OfferAcceptedContext): {
       ...(txt(ctx.loanMoved) && ctx.rows.length
         ? [`The loan amount above is ${txt(ctx.loanMoved)} from your pre-approval.`, ''] : []),
       ...(txt(ctx.depositPaid) ? [strip(txt(ctx.depositPaid)), ''] : []),
-      ...(ctx.details.length
-        ? ['Loan details:', ...ctx.details.map(d => `${d.label}: ${d.value}`), '']
+      ...(ctx.loan.lines.length
+        ? ['Loan details:',
+           ...ctx.loan.lines.map(l => `${l.label}: ${dollars(l.amount)}`
+             + `${splitWords(l) ? ` — ${splitWords(l)}` : ''}`
+             + `${l.monthly === null ? '' : ` \u2014 ${dollars(l.monthly)} a month`}`),
+           '']
         : []),
       ...(txt(ctx.rateNotice) ? [strip(txt(ctx.rateNotice)), ''] : []),
       'We will let you know when we have further updates, but please let us know if you have any '

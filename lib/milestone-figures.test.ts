@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   milestoneRows, priceOf, dutyOf, contributionOf, figuresAreComplete,
-  missingFigures, loanDetails,
+  missingFigures,
   dutyIsRecorded,
   loanForEmail,
   figuresToFill,
@@ -139,43 +139,12 @@ describe('an email with half the figures is worse than one with none', () => {
   })
 })
 
-describe("the loan's own details", () => {
-  const OPTION = {
-    productName: 'Complete Home Loan Package',
-    variablePI: { enabled: true, rate: '5.94', repayment: '4452' },
-  }
-  const SPLITS = [{ repaymentType: 'P&I', termYears: '30' }]
 
-  it('read off the option this deal is with', () => {
-    expect(loanDetails({}, OPTION, SPLITS)).toEqual([
-      { label: 'Product', value: 'Complete Home Loan Package' },
-      { label: 'Interest rate', value: '5.94% p.a. variable' },
-      { label: 'Repayments', value: 'P&I' },
-      { label: 'Loan term', value: '30 years' },
-      { label: 'Monthly repayment', value: '$4,452' },
-    ])
-  })
 
-  it('leave a detail out rather than printing it blank', () => {
-    // Six labels and three answers reads as a broken email.
-    expect(loanDetails({}, { productName: 'Neat' }, []).map(d => d.label)).toEqual(['Product'])
-  })
-
-  it('print no rate at all when two modules disagree', () => {
-    // There is no way to know which one a given split follows, and the wrong
-    // rate in a client email is money.
-    const two = { ...OPTION, fixedPI: { enabled: true, rate: '5.49', repayment: '4300' } }
-    expect(loanDetails({}, two, SPLITS).find(d => d.label === 'Interest rate')).toBeUndefined()
-    expect(loanDetails({}, two, SPLITS).find(d => d.label === 'Monthly repayment')).toBeUndefined()
-  })
-
-  it('say fixed when the fixed module is the one switched on', () => {
-    const fixed = { productName: 'X', fixedPI: { enabled: true, rate: '5.49' } }
-    expect(loanDetails({}, fixed, []).find(d => d.label === 'Interest rate')!.value)
-      .toBe('5.49% p.a. fixed')
-  })
-
-  it('survive an option that is not there', () => {
-    expect(loanDetails({}, null, [])).toEqual([])
-  })
-})
+// THE loanDetails() AND loanDetailsNow() TESTS WERE HERE. 3 Dec 2026.
+//
+// Both functions are gone. They described a deal by its FIRST split - rate,
+// repayment type and term - and worked the monthly repayment out on the whole
+// balance at that split's rate. What they were proving is now proved of every
+// split, in lib/every-split-in-the-email.test.ts, against one split, the two
+// split deal this was found on, and five splits over three properties.
