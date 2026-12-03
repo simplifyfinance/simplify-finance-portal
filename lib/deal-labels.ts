@@ -177,6 +177,26 @@ export function brokerColour(key: string, overrides?: Record<string, string>): s
   return FALLBACK[h % FALLBACK.length]
 }
 
+// INITIALS, FOR THE TILE ON A BROKER'S HEADING - 3 Dec 2026.
+//
+// Fabio, on the weekly lodging list: "the brokers its not very clear so without
+// more colour suggest a way to stand out between fabio mark and kylie and
+// justin and keanen its too blended." Five headings in the same small grey
+// uppercase read as one wall.
+//
+// A SHAPE IS READ BEFORE A WORD IS. So the heading gets a dark tile with two
+// letters in it, and after a week nobody reads "Mark Gallo" - they see MG.
+//
+// FIRST AND LAST, not the first two words: "Haidee-Jane Pressley" is HP, and a
+// middle name never changes what somebody's tile says.
+export function initialsOf(name: string): string {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  const first = parts[0][0] || ''
+  const last = parts.length > 1 ? (parts[parts.length - 1][0] || '') : (parts[0][1] || '')
+  return (first + last).toUpperCase()
+}
+
 // A chip needs three colours from one: the text, a wash behind it, and a border.
 // Derived so Settings only ever has to store one value per label.
 export function chipStyle(colour: string, onWash = false): { color: string; background: string; borderColor: string } {

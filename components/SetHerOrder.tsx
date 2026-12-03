@@ -5,6 +5,7 @@ import { checkedWrite } from '@/lib/checked-write'
 import { orderPatch, orderFrom, moveBy, takeOff, putOn } from '@/lib/the-order-from-above'
 import { trackingOf, markPatch, movedCount, type Mark } from '@/lib/the-credit-day'
 import { dealMatches } from '@/lib/deal-search'
+import { OFFICE } from '@/lib/same-date-everywhere'
 import { moveWords } from '@/lib/the-credit-morning'
 import FlagItUrgent from '@/components/FlagItUrgent'
 import { brokerColour, chipStyle } from '@/lib/deal-labels'
@@ -64,7 +65,7 @@ const ARROW = 'rounded-[3px] border border-line bg-page px-[4px] py-[2px] text-[
 
 export default function SetHerOrder({ officerId, name, planDate, plan, deals, me, onDone,
   others = [], framed = true, history = [], flags = {}, myKey = '', myAsk = null,
-  brokerNames = {}, brokerColours = {} }: {
+  brokerNames = {}, brokerColours = {}, isToday = false, dayWords = 'that day' }: {
   officerId: string
   name: string
   /**
@@ -104,6 +105,11 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
   myKey?: string
   /** The deal the viewer's one slot is on today, wherever it is. */
   myAsk?: { id: string; name: string; why: string } | null
+  /** Whether this column is today. The other two are a different question -
+    * see the words below. 3 Dec 2026. */
+  isToday?: boolean
+  /** "Friday", "Monday" - for the sentence an empty column carries. */
+  dayWords?: string
   /** broker key -> their name, for the chip on the row. 3 Dec 2026. */
   brokerNames?: Record<string, string>
   /** broker key -> their colour, the same one the Deals board uses. */
@@ -115,14 +121,35 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
   // 52 open files and the only way to find one was to scroll past the other 51.
   const [look, setLook] = useState('')
   const existing = orderFrom(plan)
-  const [ids, setIds] = useState<string[]>(
-    existing?.dealIds?.length ? existing.dealIds : (plan?.deal_ids || []).map(String))
+  // WHAT IS SAVED RIGHT NOW, so the button can tell whether you changed
+  // anything. One expression, used to seed the state and to compare against it
+  // - two copies of this would drift and the button would lie.
+  const savedIds: string[] =
+    existing?.dealIds?.length ? existing.dealIds : (plan?.deal_ids || []).map(String)
+  const [ids, setIds] = useState<string[]>(savedIds)
   const [note, setNote] = useState(existing?.note || '')
+  // HER FIRST NAME. The box is hers and it should say so in the way anybody
+  // in the office would - "Katie", not "Katie Amos's order".
+  const first = String(name || '').trim().split(/\s+/)[0] || String(name || '')
+  // WHEN SHE SET IT HERSELF, or empty when she has not been in yet. This is
+  // the difference between "Katie has not set her day" and "she set this at
+  // 9:55 am", and it is the same informed_at the band above reads.
+  const setItAt = plan?.informed_at
+    ? new Date(plan.informed_at).toLocaleTimeString('en-AU',
+        { timeZone: OFFICE, hour: 'numeric', minute: '2-digit' })
+    : ''
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [moving, setMoving] = useState<string | null>(null)
   // WHICH ROW HAS ITS MOVE MENU OPEN. 18 Nov 2026 - see the row below.
   const [movingOpen, setMovingOpen] = useState<string | null>(null)
+  // HER OTHER OPEN FILES IS SHUT UNTIL IT IS ASKED FOR - 3 Dec 2026.
+  //
+  // Fabio: "se how the choice of clients is overpowering it looks stupid." It
+  // was a 296px box holding her whole book, drawn three times across, on a band
+  // where the actual day is two lines. The picker was most of the screen and
+  // the day was a footnote.
+  const [picking, setPicking] = useState(false)
 
   // HANDING A FILE TO THE OTHER ASSESSOR.
   //
@@ -164,6 +191,13 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
     if (trouble) { setProblem(trouble); setMarks(marks) }
   }
 
+  // HAVE YOU ACTUALLY CHANGED ANYTHING. Same list in the same order and the
+  // same note means there is nothing to send her, and a live button that writes
+  // a row and un-sees her day for no reason is worse than a dead one.
+  const changed = note !== (existing?.note || '')
+    || ids.length !== savedIds.length
+    || ids.some((id, i) => String(id) !== String(savedIds[i]))
+
   const byId = new Map(deals.map(d => [String(d.id), d]))
   const chosen = ids.map(id => byId.get(id)).filter(Boolean) as typeof deals
   const rest = deals.filter(d => !ids.includes(String(d.id)))
@@ -189,22 +223,46 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
     <div className={framed
       ? 'mb-3 rounded-xl border-2 border-ink bg-card px-4 py-3.5'
       : 'mt-2'}>
-      <div className="mb-2.5 flex items-center gap-2">
-        <span className="text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-muted">
-          {framed ? <>{name}&rsquo;s order</> : 'What you want first'}
+      {/* IT IS HER DAY, NOT YOURS - 3 Dec 2026.
+        *
+        * Fabio: "whats the button 'send the order' is for?????? I htought the
+        * credit girls show their day and we at amdin change if we wnat??"
+        *
+        * He is right, and every word on this box said otherwise. "What you
+        * want first" and "Nothing chosen yet. Pick from her open files below"
+        * both read as an instruction to build her day from scratch. She builds
+        * it; you change it. So the heading names whose day it is and which day,
+        * and the empty state says the thing that is actually true - she has not
+        * been in yet. */}
+      <div className="mb-1 flex items-center gap-2">
+        {/* THE COLUMN ALREADY SAYS WHICH DAY IT IS - "Today · Thu" sits
+            directly above this. Repeating it here is the same word twice in
+            two lines, so this line only says whose day it is. */}
+        <span className="text-[13px] font-bold text-ink">
+          {framed ? <>{first}&rsquo;s order</>
+            : isToday ? <>{first}&rsquo;s day</>
+            : <>{first}&rsquo;s {dayWords}</>}
         </span>
-        <span className="ml-auto text-[10.5px] text-faint">move with the arrows</span>
+        {setItAt && (
+          <span className="text-[11px] text-faint">she set this at {setItAt}</span>
+        )}
+        {chosen.length > 0 && (
+          <span className="ml-auto text-[10.5px] text-faint">move with the arrows</span>
+        )}
       </div>
+      {chosen.length === 0 && (
+        <p className="mb-2.5 mt-0 text-[12px] leading-relaxed text-muted">
+          {isToday
+            ? <><b className="text-ink">{first} has not set her day yet.</b> You can start it for
+                her, or leave it.</>
+            : <><b className="text-ink">Nothing set for {dayWords}.</b> Only worth setting if
+                something has to happen on the day.</>}
+        </p>
+      )}
 
       {problem && (
         <p className="mb-2 rounded-lg border border-chase-edge bg-chase-bg px-3 py-1.5
                       text-[12.5px] text-chase">{problem}</p>
-      )}
-
-      {chosen.length === 0 && (
-        <p className="pb-2 text-[12.5px] italic text-faint">
-          Nothing chosen yet. Pick from her open files below.
-        </p>
       )}
 
       {/* HER ORDER HAS ITS OWN SCROLL, AND SO DO HER OTHER OPEN FILES.
@@ -305,18 +363,36 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
 
       </div>
 
-      {/* TEN ROWS, THEN IT SCROLLS.
+      {/* HER OTHER OPEN FILES, SHUT - 3 Dec 2026.
+          Fabio: "se how the choice of clients is overpowering it looks stupid."
+          One dashed line that says how many are behind it. Pressing it opens
+          the search and the list; nothing else on the band moves.
+          TEN ROWS, THEN IT SCROLLS.
             18 Nov 2026. I took the scroller off for the Credit band and her
             other open files ran to twenty-five rows a column - Fabio: "see the
             help other open files, like list one. Like it's ridiculous."
             The rule is his, and it is the same one the run-through uses: a
             screenful is ten names and a scrollbar, never the whole book. */}
-      {rest.length > 0 && (
+      {rest.length > 0 && !picking && (
+        <button type="button" onClick={() => setPicking(true)}
+          className="mt-2 flex w-full items-center gap-2 rounded-[9px] border border-dashed
+                     border-field bg-transparent px-3 py-2 text-left text-[12.5px] font-bold
+                     text-muted hover:border-ink hover:text-ink">
+          <span className="text-[14px] text-ink">+</span>
+          Add one of {first}&rsquo;s {rest.length}
+        </button>
+      )}
+
+      {rest.length > 0 && picking && (
         <div className={framed
-          ? 'mt-2.5 max-h-[150px] overflow-y-auto rounded-[10px] border border-line bg-page px-2.5 py-1.5'
-          : 'mt-2.5 max-h-[296px] overflow-y-auto rounded-[10px] border border-line bg-page px-2.5 py-1.5'}>
-          <div className="pb-1 text-[10px] font-extrabold uppercase tracking-[0.08em] text-faint">
-            Her other open files
+          ? 'mt-2 max-h-[150px] overflow-y-auto rounded-[10px] border border-line bg-page px-2.5 py-1.5'
+          : 'mt-2 max-h-[220px] overflow-y-auto rounded-[10px] border border-line bg-page px-2.5 py-1.5'}>
+          <div className="flex items-center gap-2 pb-1">
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.08em] text-faint">
+              {first}&rsquo;s other open files
+            </span>
+            <button type="button" onClick={() => { setPicking(false); setLook('') }}
+              className="ml-auto text-[11px] font-bold text-faint hover:text-ink">shut</button>
           </div>
           {/* 3 Dec 2026. There has never been a search here. Katie has 52 open
               files and the only way to find one was to scroll past the other
@@ -358,18 +434,24 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
                    text-[12.5px] text-body"
       />
 
+      {/* "SEND THE ORDER" SOUNDED LIKE SOMETHING YOU WROTE FROM SCRATCH.
+          3 Dec 2026. You changed hers, so that is what it says - and it stays
+          dead until you have actually changed something, which is the honest
+          answer to "what is this button for". */}
       <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
-        <button type="button" disabled={busy || ids.length === 0} onClick={send}
+        <button type="button" disabled={busy || ids.length === 0 || !changed} onClick={send}
                 className="rounded-[9px] bg-ink px-[15px] py-[7px] text-[13px] font-semibold
                            text-page disabled:opacity-40">
-          {busy ? 'Sending…' : 'Send the order'}
+          {busy ? 'Sending…' : `Send ${first} the change`}
         </button>
         {framed && (
           <button type="button" onClick={onDone}
                   className="text-[12px] text-faint">Cancel</button>
         )}
         <span className="text-[11.5px] text-faint">
-          she will see it the next time she opens Today
+          {changed
+            ? 'she will see it the next time she opens Today'
+            : 'nothing changed yet'}
         </span>
       </div>
     </div>

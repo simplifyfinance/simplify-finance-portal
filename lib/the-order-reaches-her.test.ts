@@ -74,7 +74,10 @@ describe('management sets it', () => {
   // be obligatory."
   it('the note is offered and never demanded', () => {
     expect(SET).toContain('Optional')
-    expect(SET).toContain('disabled={busy || ids.length === 0}')
+    // 3 Dec 2026: `!changed` joined this expression, so a button that would
+    // write the same row and un-see her day for nothing stays dead. An empty
+    // note still must not block it.
+    expect(SET).toContain('disabled={busy || ids.length === 0 || !changed}')
     expect(SET, 'an empty note must not block sending').not.toContain('!note')
   })
 
@@ -194,5 +197,117 @@ describe('the row says who, and the flag looks like a flag', () => {
   // gap it fills.
   it('and draws nothing at all when the file has no broker', () => {
     expect(SET).toContain('if (!key) return null')
+  })
+})
+
+
+// ---------------------------------------------------------------------------
+// IT IS HER DAY, NOT YOURS - 3 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// Fabio, on the admin Today: "whats the button 'send the order' is for??????
+// I htought the credit girls show their day and we at amdin change if we
+// wnat??"
+//
+// He had it right and the box said otherwise. "What you want first" and
+// "Nothing chosen yet. Pick from her open files below" both read as an
+// instruction to build her day from scratch. She builds it. You change it.
+describe('the words say whose day it is', () => {
+  it('names her and the day, instead of asking what you want', () => {
+    // Both of the old lines still appear once each, quoted in the comment that
+    // records why they went. What must not survive is the markup that drew
+    // them - these two assertions are on the rendering, not on the words.
+    expect(SET).not.toContain('{framed ? <>{name}&rsquo;s order</> : \'What you want first\'}')
+    expect(SET).not.toContain('<p className="pb-2 text-[12.5px] italic text-faint">')
+    expect(SET).toContain('has not set her day yet')
+  })
+
+  // THE REAL FACT, NOT A SCOLDING. An empty column on a Friday is normal; an
+  // empty column today means she has not been in. Two different sentences.
+  it('and says a different thing for today than for the other two days', () => {
+    expect(SET).toContain('Nothing set for {dayWords}')
+    expect(SET).toContain('Only worth setting if')
+    expect(BAND).toContain('isToday={i === 0}')
+    expect(BAND).toContain("dayWords={i === 0 ? 'today' : dayWord(d)}")
+  })
+
+  // WHEN SHE SET IT, FROM THE SAME COLUMN THE BAND ABOVE READS.
+  it('shows when she set it herself', () => {
+    expect(SET).toContain('plan?.informed_at')
+    expect(SET).toContain('she set this at')
+  })
+
+  // THE BUTTON SAYS WHAT IT DOES. "Send the order" sounded like something you
+  // wrote; you changed hers.
+  it('and the button names the change, not an order', () => {
+    expect(SET).not.toContain("'Send the order'")
+    expect(SET).toContain('Send ${first} the change')
+    expect(SET).toContain('nothing changed yet')
+  })
+
+  // NO DRAG. There is no drag handle in this component, so nothing may say
+  // there is one.
+  it('without promising a drag that does not exist', () => {
+    expect(SET).not.toContain('drag')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// THE PICKER IS SHUT UNTIL IT IS ASKED FOR - 3 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// Fabio: "se how the choice of clients is overpowering it looks stupid." Her
+// whole book in a 296px box, drawn three times across, on a band where the day
+// itself is two lines.
+describe('her other open files', () => {
+  it('is one line until it is pressed', () => {
+    expect(SET).toContain('const [picking, setPicking] = useState(false)')
+    expect(SET).toContain('!picking')
+    expect(SET).toContain('border-dashed')
+  })
+
+  // THE NUMBER IS ON THE LINE, so you know what you are opening.
+  it('and the line says how many are behind it', () => {
+    expect(SET).toContain('{rest.length}')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// FIVE BROKERS THAT READ AS FIVE PEOPLE - 3 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// Fabio: "the brokers its not very clear so without more colour suggest a way
+// to stand out between fabio mark and kylie and justin and keanen its too
+// blended."
+describe('the lodging list tells the brokers apart', () => {
+  it('with a tile of initials and the name in black', () => {
+    expect(RUN).toContain('initialsOf(r.name)')
+    expect(RUN).toContain('bg-ink')
+    expect(RUN, 'the quietest treatment in the design is what caused this')
+      .not.toContain("text-[11px] font-bold tracking-[0.07em] uppercase text-faint")
+  })
+
+  // AND NO NEW COLOUR, which is the condition he set.
+  it('and no colour at all', () => {
+    expect(RUN).not.toContain('brokerColour(')
+  })
+
+  // A BROKER WITH NOTHING IS ONE LINE. Kylie and Justin took as much of the
+  // card as Mark, who has $1.38m on it.
+  it('shrinking a broker whose list is empty to a single row', () => {
+    expect(RUN).toContain('const bare = deals.length === 0 && !found')
+    expect(RUN).toContain('nothing on this list')
+  })
+
+  // BUT THE TILE STAYS BLACK. Fabio: "why Kylie and Justing sqaures are not
+  // black". They have nothing on one filter; they are not switched off.
+  it('without greying their tile out', () => {
+    expect(RUN).not.toContain('bg-line text-faint')
+  })
+
+  // A SEARCH THAT FOUND NOTHING IS A DIFFERENT THING and keeps its heading,
+  // because you are mid-task.
+  it('while a search that found nothing still says so', () => {
+    expect(RUN).toContain('Nothing of theirs matches that.')
   })
 })

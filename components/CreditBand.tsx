@@ -6,7 +6,7 @@ import SetHerOrder from '@/components/SetHerOrder'
 import { seenState } from '@/lib/the-order-from-above'
 import { creditMorning, othersFor, type CreditPerson } from '@/lib/the-credit-morning'
 import { OFFICE } from '@/lib/same-date-everywhere'
-import { bandState, dayLabel } from '@/lib/the-credit-day'
+import { bandState, dayLabel, dayWord } from '@/lib/the-credit-day'
 
 // THE CREDIT QUEUE, OUT OF THE RAIL AND ON THE PAGE.
 //
@@ -224,6 +224,8 @@ export default function CreditBand({ team, me, days, plansByDay, history = {},
                     myAsk={myAsk}
                     brokerNames={brokerNames}
                     brokerColours={brokerColours}
+                    isToday={i === 0}
+                    dayWords={i === 0 ? 'today' : dayWord(d)}
                     onDone={() => router.refresh()}
                   />
                 </div>

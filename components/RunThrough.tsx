@@ -18,6 +18,7 @@ import { shareOf } from '@/lib/who-gets-paid-on-this'
 import { NO_TEAM_NAME } from '@/lib/which-team'
 import { dayMonthTime, OFFICE } from '@/lib/same-date-everywhere'
 import { seenState } from '@/lib/the-order-from-above'
+import { initialsOf } from '@/lib/deal-labels'
 import FlagItUrgent from '@/components/FlagItUrgent'
 
 // THE MONDAY MEETING, ON A SCREEN.
@@ -339,19 +340,54 @@ export default function RunThrough({
     const q = look[r.key] || ''
     const found = q.trim().length >= 2 ? r.all.filter(d => matches(d, q)) : null
     const deals = found ?? r.deals
+    // A BROKER WITH NOTHING ON THIS LIST IS ONE LINE, NOT A BLOCK.
+    //
+    // Kylie and Justin have nothing on "this week" and were drawn exactly as
+    // loudly as Mark, who has $1.38m on it. A search that found nothing is a
+    // different thing and keeps its full heading, because you are mid-task.
+    const bare = deals.length === 0 && !found
     return (
       <div key={r.key}>
-        <div className="flex items-baseline gap-2 pt-3 pb-1 flex-wrap">
-          <span className="text-[11px] font-bold tracking-[0.07em] uppercase text-faint">
-            {r.name}
+        {/* THE BROKER'S HEADING - 3 Dec 2026.
+          *
+          * Fabio: "the brokers its not very clear so without more colour
+          * suggest a way to stand out between fabio mark and kylie and justin
+          * and keanen its too blended."
+          *
+          * It was 11px grey uppercase - the quietest treatment in the whole
+          * design - directly above deal rows that are black and bold. So the
+          * eye read the deals and skated over whose they were.
+          *
+          * NO NEW COLOUR. He asked for a way to separate five people without
+          * one, so this is a tile, a weight and a rule. A shape is read before
+          * a word is: after a week nobody reads "Mark Gallo", they see MG.
+          * See initialsOf() in lib/deal-labels.ts.
+          *
+          * AND THE TILE STAYS BLACK WHEN THE LIST IS EMPTY. Greyed out, Fabio:
+          * "why Kylie and Justing sqaures are not black". They are brokers with
+          * nothing on one filter, not brokers who are switched off. */}
+        <div className={`flex flex-wrap items-center gap-3 border-t-2 border-ink/[0.12]
+                         first:border-t-0 first:pt-1 ${bare ? 'pt-2.5 pb-1.5' : 'pt-3.5 pb-2'}`}>
+          <span className={`grid flex-none place-items-center rounded-[10px] bg-ink font-extrabold
+                            tracking-[.5px] text-page ${bare
+                              ? 'h-[30px] w-[30px] text-[12px]'
+                              : 'h-[38px] w-[38px] text-[14px]'}`}>
+            {initialsOf(r.name)}
           </span>
-          {canSearch && (
-            <input value={q}
-              onChange={e => setLook(x => ({ ...x, [r.key]: e.target.value }))}
-              placeholder="find one of theirs…"
-              className="text-[11.5px] bg-page border border-line rounded-md px-2.5 py-[3px]
-                w-[190px] placeholder:text-faint" />
-          )}
+          <span className="min-w-0">
+            <span className={`block font-bold leading-tight tracking-[-.25px] text-ink ${
+              bare ? 'text-[15.5px]' : 'text-[18px]'}`}>{r.name}</span>
+            {/* THE SEARCH, UNDER THE NAME AND OUT OF THE WAY. It was a bordered
+              * field beside the name at the same size, which is part of why
+              * five headings read as five search boxes and not five people. */}
+            {canSearch && !bare && (
+              <input value={q}
+                onChange={e => setLook(x => ({ ...x, [r.key]: e.target.value }))}
+                placeholder="find one of theirs…"
+                className="mt-[2px] block w-[190px] border-none bg-transparent p-0 text-[12.5px]
+                           text-ink placeholder:text-faint focus:outline-none" />
+            )}
+          </span>
           {markTheWeek && (() => {
             const mark = weekMark(weekDone[r.key], when)
             return (
@@ -360,16 +396,34 @@ export default function RunThrough({
                 : 'border-chase-edge bg-chase-bg text-chase'}`}>{mark.words}</span>
             )
           })()}
-          <span className="ml-auto text-[11px] text-faint">
-            {found ? `${found.length} found`
-              : r.toDecide > 0 ? `${r.toDecide} to decide` : r.total > 0 ? `${r.total}` : '—'}
-            {worthOf(deals) > 0 ? ` · ${money(worthOf(deals))}` : ''}
+          {/* THE MONEY IS THE BIG NUMBER AND THE COUNT IS THE SMALL ONE UNDER
+            * IT. "2 · $819,000" in 11px faint was neither. */}
+          <span className="ml-auto text-right">
+            {bare ? (
+              <span className="text-[12.5px] text-faint">nothing on this list</span>
+            ) : (
+              <>
+                {worthOf(deals) > 0 && (
+                  <span className="block text-[16px] font-extrabold tabular-nums text-ink">
+                    {money(worthOf(deals))}
+                  </span>
+                )}
+                <span className="block text-[12.5px] text-faint">
+                  {found ? `${found.length} found`
+                    : r.toDecide > 0 ? `${r.toDecide} to decide`
+                    : r.total > 0 ? `${r.total} deal${r.total > 1 ? 's' : ''}` : '—'}
+                </span>
+              </>
+            )}
           </span>
         </div>
         {deals.length === 0 ? (
-          <div className="text-[12px] text-faint pb-1">
-            {found ? 'Nothing of theirs matches that.' : 'Nothing on this list.'}
-          </div>
+          // ONLY A SEARCH THAT FOUND NOTHING SAYS SO HERE. For a broker whose
+          // list is simply empty the heading has already said it, and saying it
+          // twice is half of what made these take up a third of the card.
+          found ? (
+            <div className="pb-1 text-[12px] text-faint">Nothing of theirs matches that.</div>
+          ) : null
         ) : (
           <div className={deals.length > SHOW_AT_ONCE
             ? 'max-h-[430px] overflow-y-auto pr-1 border-y border-line-soft' : ''}>

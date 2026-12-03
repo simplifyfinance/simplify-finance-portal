@@ -72,6 +72,20 @@ export function dayLabel(ymd: string, today: string = todayYmd()): string {
   return weekday
 }
 
+/**
+ * THE DAY, AS A WORD IN A SENTENCE - 3 Dec 2026.
+ *
+ * dayLabel() writes a heading: "Today · Thu", "Fri". That is right above a
+ * column and wrong inside a sentence, and the empty columns now carry a
+ * sentence: "Nothing set for Friday." So this is the long weekday, and nothing
+ * else.
+ */
+export function dayWord(ymd: string): string {
+  const d = new Date(txt(ymd) + 'T00:00:00Z')
+  if (Number.isNaN(d.getTime())) return 'that day'
+  return new Intl.DateTimeFormat('en-AU', { weekday: 'long', timeZone: 'UTC' }).format(d)
+}
+
 // ---------------------------------------------------------------------------
 // WHAT SHE SAID ABOUT EACH DEAL
 // ---------------------------------------------------------------------------

@@ -95,7 +95,11 @@ describe('the flag', () => {
   })
 
   it('is on her other open files too, not only the ones already chosen', () => {
-    const others = ORDER.slice(ORDER.indexOf('Her other open files'))
+    // 3 Dec 2026: that box is shut until it is pressed and its heading is now
+    // her first name, so the anchor is the state that opens it rather than the
+    // words on it. The rule is unchanged - a file she has not been given yet
+    // is exactly the one somebody wants to flag.
+    const others = ORDER.slice(ORDER.indexOf('rest.length > 0 && picking'))
     expect(others).toContain('FlagItUrgent')
   })
 
