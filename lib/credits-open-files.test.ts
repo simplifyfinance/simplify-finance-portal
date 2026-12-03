@@ -10,7 +10,7 @@
 // nothing to do with that file anymore."
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
-import { stillCredits, creditsOpenFiles } from './credits-open-files'
+import { stillCredits, creditsOpenFiles, waitingOnTheBank } from './credits-open-files'
 
 const deal = (over: any = {}) => ({
   id: 'd1',
@@ -87,5 +87,62 @@ describe('the three screens ask the one question', () => {
     expect(today).toContain('stillCredits')
     // The old wording, written out by hand in two places.
     expect(dash).not.toContain("!d.settled_at && d.status !== 'lost'")
+  })
+})
+
+
+// ---------------------------------------------------------------------------
+// LODGED, WAITING ON THE BANK - 4 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// The box on her Today headed "Yours, with the lender" drew nineteen deals at
+// 63, 49 and 48 days. Fabio, looking at it:
+//
+//   "I don't understand why are we putting deals for 63 days, 48 days. Why are
+//    these deals there? It shouldn't be there. So anything that is formal
+//    disappears... So that box is really for the MIRs. So deals that have been
+//    lodged, okay, and then they're waiting to be approved. That's the only
+//    thing that shows in that box for Katie, for Mel, and for Dinisha."
+describe('lodged, waiting on the bank', () => {
+  it('a lodged deal with no formal approval is in the window', () => {
+    expect(waitingOnTheBank({ lodged_at: '2026-11-01' })).toBe(true)
+  })
+
+  // FORMAL IS THE LINE, and it is the same line her own list uses. The box was
+  // filtered on "not settled and not lost", so a deal that went formal three
+  // weeks ago sat in it at 63 days while her list had already let it go - two
+  // parts of one screen disagreeing about whose deal it is.
+  it('and the moment it goes formal it is gone', () => {
+    expect(waitingOnTheBank({
+      lodged_at: '2026-11-01', formal_approval_at: '2026-11-20',
+    })).toBe(false)
+  })
+
+  // NOT LODGED IS NOT IN THE BOX EITHER. A deal still being written is on her
+  // list, where there is something to do; it is not waiting on a bank.
+  it('a deal that has not been lodged is not waiting on a bank', () => {
+    expect(waitingOnTheBank({ id: '1' })).toBe(false)
+    expect(waitingOnTheBank({ bc_completed_at: '2026-11-01' })).toBe(false)
+  })
+
+  it('nor is anything settled or lost', () => {
+    expect(waitingOnTheBank({ lodged_at: '2026-11-01', settled_at: '2026-12-01' })).toBe(false)
+    expect(waitingOnTheBank({ lodged_at: '2026-11-01', status: 'lost' })).toBe(false)
+  })
+
+  it('and nothing at all is nothing', () => {
+    expect(waitingOnTheBank(null)).toBe(false)
+    expect(waitingOnTheBank(undefined)).toBe(false)
+  })
+
+  // IT IS stillCredits() PLUS ONE WORD, and it must stay that way: a second
+  // idea of "formal" in this file is exactly the drift the file exists to stop.
+  it('is her own list, narrowed - never a second idea of formal', () => {
+    const formal = { lodged_at: '2026-11-01', formal_approval_at: '2026-11-20' }
+    expect(stillCredits(formal)).toBe(false)
+    expect(waitingOnTheBank(formal)).toBe(false)
+    const working = { bc_completed_at: '2026-11-01' }
+    expect(stillCredits(working)).toBe(true)
+    expect(waitingOnTheBank(working)).toBe(false)
   })
 })

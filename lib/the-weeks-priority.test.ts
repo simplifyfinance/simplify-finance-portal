@@ -127,10 +127,44 @@ describe('the chip on the row', () => {
   })
 })
 
-describe('the right-hand column is the lender only now', () => {
-  it('because the client ones are on her list', () => {
-    expect(MOCK).toContain('Yours, with the lender')
-    expect(TODAY).toContain("meOfficerId ? 'Yours, with the lender'")
+// ---------------------------------------------------------------------------
+// THE RIGHT-HAND COLUMN IS THE LODGEMENT WINDOW - 4 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// It was "Yours, with the lender", filtered on live() - not settled, not lost.
+// That drew nineteen of Katie's at 63, 49 and 48 days, because a deal that
+// went formal three weeks ago was still in it while her own list below had
+// already let it go. Two parts of one screen disagreeing about whose deal it
+// is, for the fourth time this week.
+//
+// Fabio: "I don't understand why are we putting deals for 63 days, 48 days...
+// anything that is formal disappears... So that box is really for the MIRs. So
+// deals that have been lodged, okay, and then they're waiting to be approved.
+// That's the only thing that shows in that box for Katie, for Mel, and for
+// Dinisha."
+describe('the right-hand column is lodged and waiting on the bank', () => {
+  it('and says so, rather than naming everything outside the office', () => {
+    expect(TODAY).toContain("meOfficerId ? 'Lodged, waiting on the bank'")
+    expect(TODAY, 'the old title covered lodgement right through to settlement')
+      .not.toContain("meOfficerId ? 'Yours, with the lender'")
+  })
+
+  // THE SAME RULE HER OWN LIST USES, narrowed by one word. A second filter
+  // here is how the box and the list came to disagree in the first place.
+  it('asking the same question her list asks, plus "is it lodged"', () => {
+    expect(TODAY).toContain('waitingOnTheBank(d)')
+    expect(TODAY).toContain("from '@/lib/credits-open-files'")
+  })
+
+  // THE CLIENT ONES ARE STILL NOT HERE. They moved onto her list on 19 Nov and
+  // a deal in two boxes is how a count stops being believed.
+  it('with the client ones still on her list, not in this box', () => {
     expect(TODAY).toContain("!(meOfficerId && x.has!.holder === 'client')")
+  })
+
+  // A BROKER'S BOX IS NOT THIS BOX. For him a valuation sitting a fortnight is
+  // a phone call; for her it is nothing she can act on.
+  it('while a broker still sees anything outside the business', () => {
+    expect(TODAY).toContain('meOfficerId ? waitingOnTheBank(d) : live(d)')
   })
 })

@@ -22,7 +22,7 @@ import { daysWaiting, waitedWords, oldestFirst } from '@/lib/how-long-waiting'
 // first word, so "Fabio De Castro".toLowerCase() never equals "fabio".
 // See scripts/check-broker-keys.sh, which failed this file on the first run.
 import { sameBroker } from '@/lib/broker-key'
-import { stillCredits } from '@/lib/credits-open-files'
+import { stillCredits, waitingOnTheBank } from '@/lib/credits-open-files'
 import { whyNoPlan, lastWorkdayBefore } from '@/lib/the-week'
 import YesterdayDid from '@/components/YesterdayDid'
 import {
@@ -411,7 +411,24 @@ export default function TodayPlan({
     .filter(d => meOfficerId
       ? d.assigned_credit_officer === meOfficerId
       : sameBroker(d.assigned_broker, brokerKey))
-    .filter(live)
+    // LODGED AND WAITING ON THE BANK, FOR CREDIT - 4 Dec 2026.
+    //
+    // This box drew nineteen of Katie's at 63, 49 and 48 days. Fabio: "I don't
+    // understand why are we putting deals for 63 days, 48 days... anything
+    // that is formal disappears... that box is really for the MIRs. So deals
+    // that have been lodged, and then they're waiting to be approved. That's
+    // the only thing that shows in that box for Katie, for Mel, and for
+    // Dinisha."
+    //
+    // It was filtered on live() - not settled, not lost - which is a different
+    // rule from the one her own list uses, so a deal that went formal weeks ago
+    // stayed here with nothing for her to do. Her list and this box now ask the
+    // same question. See waitingOnTheBank() in lib/credits-open-files.ts.
+    //
+    // A BROKER'S BOX IS NOT THIS BOX. His still shows anything outside the
+    // business, because for him a valuation sitting for a fortnight is a phone
+    // call. Hers is the lodgement window and nothing else.
+    .filter(d => meOfficerId ? waitingOnTheBank(d) : live(d))
     .map(d => ({ deal: d, has: whoHasIt(d) }))
     // THE CLIENT ONES MOVED TO HER LIST - 19 Nov 2026.
     //
@@ -499,10 +516,14 @@ export default function TodayPlan({
       ? finishedAcross(deals.filter(d => sameBroker(d.assigned_broker, brokerKey)), yesterdayDate)
       : [], [deals, brokerKey, yesterdayDate, view])
 
+  // WHOLE DAYS. 4 Dec 2026 - it was rounded to one decimal, so a deal that had
+  // been sitting a fortnight read "15.2 days". Nobody waits 15.2 days; a
+  // decimal here reads as a measurement rather than a wait, and the tenth of a
+  // day it buys is worth nothing to anybody reading the row.
   const daysSince = (v: any) => {
     const t = v ? new Date(v).getTime() : 0
     if (!t) return null
-    return Math.round(((now.getTime() - t) / 86_400_000) * 10) / 10
+    return Math.max(0, Math.round((now.getTime() - t) / 86_400_000))
   }
 
   // ONE WRITE, THREE REASONS TO MAKE IT.
@@ -817,9 +838,14 @@ export default function TodayPlan({
                 </span>
               </div>
             ))}
+            {/* "YOU SAID" WAS NOT TRUE ON HER SCREEN - 4 Dec 2026.
+                A broker or management set the lodgement week on the run-through.
+                Katie did not, and the line read as though she had made a promise
+                she was being held to. The box is hers to work; the week on it is
+                somebody else's word. */}
             <p className="mt-2.5 text-[11px] leading-relaxed text-faint">
-              These are the ones you said are lodging this week. Move one to next week
-              on the run-through and it drops off here by itself. Nothing to tidy up.
+              These are the ones we are counting on to lodge this week. Moved to next
+              week on the run-through and it drops off here by itself. Nothing to tidy up.
             </p>
           </>
         )}
@@ -860,7 +886,11 @@ export default function TodayPlan({
         * cover. Anything already named above is filtered out below, so no deal
         * is on this screen twice. */}
       <div className={CAP}>
-        {meOfficerId ? 'Yours, with the lender'
+        {/* THE TITLE SAYS WHAT IS IN IT NOW. "Yours, with the lender" was true
+            of everything from lodgement to settlement; this is the window
+            between lodgement and formal, which is a different thing and the
+            only thing she can act on. */}
+        {meOfficerId ? 'Lodged, waiting on the bank'
           : view === 'broker' ? 'Also waiting on somebody outside'
           : 'Your deals, waiting on someone else'}
         {' '}&mdash; {chaseList.length}

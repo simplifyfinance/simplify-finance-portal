@@ -40,6 +40,33 @@ export function stillCredits(deal: any): boolean {
   return true
 }
 
+/**
+ * LODGED, AND WAITING ON THE BANK.
+ *
+ * 4 Dec 2026. The box on her Today headed "Yours, with the lender" was drawing
+ * nineteen deals at 63, 49 and 48 days. Fabio, looking at it:
+ *
+ *   "I don't understand why are we putting deals for 63 days, 48 days. Why are
+ *    these deals there? It shouldn't be there. So anything that is formal
+ *    disappears... So that box is really for the MIRs. So deals that have been
+ *    lodged, okay, and then they're waiting to be approved. That's the only
+ *    thing that shows in that box for Katie, for Mel, and for Dinisha."
+ *
+ * The box was filtered on "not settled and not lost", which is a different
+ * rule from the one her own list uses - so a deal that went formal three weeks
+ * ago sat in it at 63 days, with nothing for her to do, while her list below
+ * had already let it go. Two parts of one screen disagreeing about whose deal
+ * it is: the same fault, for the fourth time this week.
+ *
+ * THIS IS stillCredits() PLUS ONE WORD. Formal, settled and lost are already
+ * out of it; the deal must also actually BE lodged. What is left is the window
+ * the box exists for - lodged, waiting on the bank, MIRs landing.
+ */
+export function waitingOnTheBank(deal: any): boolean {
+  if (!stillCredits(deal)) return false
+  return !!txt(deal?.lodged_at)
+}
+
 /** The ones of this officer's that are still hers to do. */
 export function creditsOpenFiles(deals: any[], officerId: any): any[] {
   const who = txt(officerId)
