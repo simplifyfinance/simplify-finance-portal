@@ -292,11 +292,18 @@ describe('the lodging list tells the brokers apart', () => {
     expect(RUN).not.toContain('brokerColour(')
   })
 
-  // A BROKER WITH NOTHING IS ONE LINE. Kylie and Justin took as much of the
-  // card as Mark, who has $1.38m on it.
-  it('shrinking a broker whose list is empty to a single row', () => {
+  // EVERY BROKER IS THE SAME SIZE. The first version drew a quiet broker
+  // smaller, and Fabio, within the hour: "wtf why are these all different
+  // sizes from each other???" Five people in four sizes is a worse wall than
+  // five in one, and the size was saying what the words already say.
+  it('at one size, whoever they are and whatever is on their list', () => {
     expect(RUN).toContain('const bare = deals.length === 0 && !found')
     expect(RUN).toContain('nothing on this list')
+    expect(RUN, 'a second tile size is how this went wrong the first time')
+      .not.toContain('h-[30px] w-[30px]')
+    expect(RUN).not.toContain("bare ? 'text-[15.5px]' : 'text-[18px]'")
+    expect(RUN, 'and the search belongs on every row, not only the busy ones')
+      .not.toContain('canSearch && !bare')
   })
 
   // BUT THE TILE STAYS BLACK. Fabio: "why Kylie and Justing sqaures are not

@@ -366,21 +366,34 @@ export default function RunThrough({
           * AND THE TILE STAYS BLACK WHEN THE LIST IS EMPTY. Greyed out, Fabio:
           * "why Kylie and Justing sqaures are not black". They are brokers with
           * nothing on one filter, not brokers who are switched off. */}
-        <div className={`flex flex-wrap items-center gap-3 border-t-2 border-ink/[0.12]
-                         first:border-t-0 first:pt-1 ${bare ? 'pt-2.5 pb-1.5' : 'pt-3.5 pb-2'}`}>
-          <span className={`grid flex-none place-items-center rounded-[10px] bg-ink font-extrabold
-                            tracking-[.5px] text-page ${bare
-                              ? 'h-[30px] w-[30px] text-[12px]'
-                              : 'h-[38px] w-[38px] text-[14px]'}`}>
+        {/* EVERY BROKER IS THE SAME SIZE - 3 Dec 2026, within the hour.
+          *
+          * The first version drew a broker with nothing at 30px and the rest at
+          * 38px, on the reasoning that a quiet one should take less room.
+          * Fabio, looking at it live: "wtf why are these all different sizes
+          * from each other???"
+          *
+          * He is right twice over. Five people in four sizes is a worse wall
+          * than five people in one, and the size was being used to say
+          * something the words already say. One tile, one weight, every time -
+          * the only difference is what the right-hand side reads. */}
+        <div className="flex flex-wrap items-center gap-3 border-t-2 border-ink/[0.12]
+                        pb-2 pt-3.5 first:border-t-0 first:pt-1">
+          <span className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[10px]
+                           bg-ink text-[14px] font-extrabold tracking-[.5px] text-page">
             {initialsOf(r.name)}
           </span>
           <span className="min-w-0">
-            <span className={`block font-bold leading-tight tracking-[-.25px] text-ink ${
-              bare ? 'text-[15.5px]' : 'text-[18px]'}`}>{r.name}</span>
+            <span className="block text-[18px] font-bold leading-tight tracking-[-.25px] text-ink">
+              {r.name}
+            </span>
             {/* THE SEARCH, UNDER THE NAME AND OUT OF THE WAY. It was a bordered
               * field beside the name at the same size, which is part of why
-              * five headings read as five search boxes and not five people. */}
-            {canSearch && !bare && (
+              * five headings read as five search boxes and not five people.
+              * It is drawn for everybody: a broker with nothing on THIS filter
+              * still has a book worth searching, and hiding it was one more
+              * way their row was not the same as the others. */}
+            {canSearch && (
               <input value={q}
                 onChange={e => setLook(x => ({ ...x, [r.key]: e.target.value }))}
                 placeholder="find one of theirs…"
