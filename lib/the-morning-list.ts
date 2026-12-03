@@ -27,6 +27,21 @@
 // to go and investigate, which is the screen this one replaces.
 import { stepOf, isOverdue, daysOnStep, STEP_LABEL, type Step } from './the-seven-steps'
 import { settlementDate, isPurchase } from './settlement'
+import { isRefinance } from './document-rules'
+import { isEquityRelease } from './a-rounding-is-not-an-equity-release'
+import { amountOf } from './deal-phase'
+
+// THE SYDNEY MONTH OF A DATE, "2026-12". Written here rather than imported
+// because the two files that export one are both about the settlements MONTH
+// screen, and this list is about a morning.
+const monthOf = (v: any): string => {
+  const raw = txt(v)
+  if (!raw) return ''
+  const m = raw.match(/^(\d{4})-(\d{2})/)
+  if (m) return `${m[1]}-${m[2]}`
+  const d = new Date(raw)
+  return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 7)
+}
 import { lastSent } from './milestone-emails'
 import { type SettlementSettings } from './settlement-settings'
 import { OFFICE } from './same-date-everywhere'
@@ -85,7 +100,7 @@ function daysUntil(iso: any, today: Date): number | null {
   return n === null ? null : -n
 }
 
-export type MorningKind = 'chase' | 'dated' | 'checkin' | 'nodate'
+export type MorningKind = 'chase' | 'dated' | 'could' | 'checkin' | 'nodate'
 
 export type MorningItem = {
   kind: MorningKind
@@ -134,6 +149,24 @@ export function whatThisDealOwes(
   const until = daysUntil(on, today)
 
   if (!settled && until !== null) {
+    // EVERYTHING SETTLING THIS WEEK, NOT ONLY WHAT IS OWED ON IT.
+    //
+    // 3 Dec 2026. Fabio: "settling in days should be anything within a week
+    // that has a settlement date." It used to list a deal only where something
+    // was outstanding on it, so a settlement three days away with everything
+    // done was invisible - and "what is settling this week" is the first
+    // question anybody asks on a Monday.
+    //
+    // What is outstanding is still what the row SAYS. A deal with nothing owing
+    // says so rather than inventing a job.
+    if (until <= s.numbersDaysBefore
+        && lastSent(deal, 'settlement_numbers')
+        && !(isPurchase(deal) && !txt(deal?.funds_to_complete_checked))) {
+      add('dated', 'Nothing outstanding',
+        until < 0 ? `settlement was ${-until} days ago`
+          : until === 0 ? 'settling today' : `settling in ${until} days`,
+        s.numbersDaysBefore - until)
+    }
     // THE NUMBERS, A WEEK OUT. Only where they have not already gone - this is
     // a list of what is owed, not a list of what exists.
     if (until <= s.numbersDaysBefore && !lastSent(deal, 'settlement_numbers')) {
@@ -153,6 +186,37 @@ export function whatThisDealOwes(
         // this business, so on the day it leads everything.
         until <= 0 ? ON_THE_DAY : s.shortfallDaysBefore - until)
     }
+  }
+
+  // --- could still land this month -----------------------------------------
+  //
+  // 3 Dec 2026. Julian, on what settlements needs to see: "if ONE can show us a
+  // list of the following types of deals we can work from this and check in
+  // with the broker" - lodged refinances and cash outs, and offers accepted
+  // whose contract settles inside the month.
+  //
+  // THESE ARE THE ONES NO NUMBER KNOWS ABOUT. Booked is a confirmed date,
+  // Expected is a date nobody has confirmed. A lodged refinance has neither,
+  // because a refinance has no contract date to carry - so until somebody rings
+  // the broker, the month simply does not know it exists.
+  //
+  // Fabio, asked whether to cut it by size: there is no size rule. Everything
+  // that qualifies is listed, biggest first, so the ones that move the month
+  // are at the top and nothing is hidden under a line.
+  if (!settled && !on) {
+    const lodged = txt(deal?.lodged_at)
+    if (lodged && monthOf(lodged) === monthOf(today.toISOString())
+        && (isRefinance(deal) || isEquityRelease(deal))) {
+      add('could', 'Lodged this month, nothing booked yet',
+        'a call to the broker decides whether it lands', amountOf(deal) || 0)
+    }
+  }
+  // A PURCHASE CARRIES ITS OWN DATE - the contract says it. If that date is in
+  // this month and nothing is booked, it belongs here however far along it is.
+  if (!settled && on && monthOf(on) === monthOf(today.toISOString())
+      && !txt(deal?.confirmed_settlement_date)) {
+    add('could', 'Contract settles this month, not booked',
+      `settling ${on.slice(8, 10)}/${on.slice(5, 7)}`, amountOf(deal) || 0)
   }
 
   // --- approved, and in no month at all -----------------------------------
@@ -192,7 +256,7 @@ export function whatThisDealOwes(
  * Then the check-ins, which are the only ones that can wait a day without
  * costing anything.
  */
-const KIND_ORDER: Record<MorningKind, number> = { dated: 0, nodate: 1, chase: 2, checkin: 3 }
+const KIND_ORDER: Record<MorningKind, number> = { dated: 0, could: 1, nodate: 2, chase: 3, checkin: 4 }
 
 export function morningList(
   deals: any[], s: SettlementSettings, today: Date = new Date(),
@@ -211,16 +275,30 @@ export function morningWords(items: MorningItem[]): string {
 }
 
 export const KIND_HEADING: Record<MorningKind, string> = {
-  dated: 'Due on a date',
-  nodate: 'Approved with no settlement date',
-  chase: 'Gone quiet',
+  dated: 'Settling in days',
+  could: 'Could settle this month',
+  nodate: 'Approved, no date booked',
+  // 3 Dec 2026. It was "Gone quiet", which reads as a client who has given up.
+  // Fabio: "gone quiet, it looks like the client gave up... it should be
+  // anything outside normal follow-up time. Change the name."
+  chase: 'Overdue a follow-up',
   checkin: 'A month on',
+}
+
+/** The one line under each heading, so nobody has to be told what is in it. */
+export const KIND_RULE: Record<MorningKind, string> = {
+  dated: 'A settlement date inside the next 7 days.',
+  could: 'Nothing booked yet, but it could land this month. Biggest first.',
+  nodate: 'The bank said yes. Until a date goes on, it counts in no month at all.',
+  chase: 'Nothing recorded on these for longer than we allow.',
+  checkin: 'Settled 30 days ago and the one-month call and email have not gone.',
 }
 
 /** The three groups, for a screen that draws them under their own headings. */
 export function byKind(items: MorningItem[]): Record<MorningKind, MorningItem[]> {
   return {
     dated: items.filter(i => i.kind === 'dated'),
+    could: items.filter(i => i.kind === 'could'),
     nodate: items.filter(i => i.kind === 'nodate'),
     chase: items.filter(i => i.kind === 'chase'),
     checkin: items.filter(i => i.kind === 'checkin'),

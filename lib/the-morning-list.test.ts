@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { whatThisDealOwes, morningList, morningWords, byKind } from './the-morning-list'
+import { whatThisDealOwes, morningList, morningWords, byKind, KIND_HEADING, KIND_RULE } from './the-morning-list'
 import { SETTLEMENT_DEFAULTS } from './settlement-settings'
 
 const S = SETTLEMENT_DEFAULTS
@@ -253,5 +253,135 @@ describe('a quiet book', () => {
   it('produces nothing at all rather than an empty shape', () => {
     expect(morningList([], S, TODAY)).toEqual([])
     expect(morningList([deal({})], S, TODAY)).toEqual([])
+  })
+})
+
+// FIVE BOXES, AND TWO NEW RULES - 3 Dec 2026.
+//
+// Fabio, looking at the one long list: "it's just blending in... they're all
+// morphing into one thing, which is this morning. It's just not intuitive."
+//
+// And Julian, on what settlements actually needs: "if ONE can show us a list of
+// the following types of deals we can work from this and check in with the
+// broker" - lodged refinances and cash outs, and offers accepted whose contract
+// settles inside the month.
+describe('settling in days', () => {
+  // Fabio: "settling in days should be anything within a week that has a
+  // settlement date." It used to list a deal only where something was owed on
+  // it, so a settlement three days out with everything done was invisible.
+  it('lists a deal settling this week even with nothing outstanding', () => {
+    const out = whatThisDealOwes(deal({
+      confirmed_settlement_date: inDays(3),
+      emails_sent: [{ template: 'settlement_numbers', at: inDays(-1) }],
+      transaction_type: 'refinance',
+    }), S, TODAY)
+    const dated = out.filter(i => i.kind === 'dated')
+    expect(dated).toHaveLength(1)
+    expect(dated[0].words).toBe('Nothing outstanding')
+    expect(dated[0].since).toBe('settling in 3 days')
+  })
+
+  it('and still says what is owed where something is', () => {
+    const out = whatThisDealOwes(deal({
+      confirmed_settlement_date: inDays(3), transaction_type: 'refinance',
+    }), S, TODAY)
+    expect(out.filter(i => i.kind === 'dated').map(i => i.words))
+      .toContain('Settlement numbers have not gone out')
+  })
+
+  it('does not say "nothing outstanding" twice over', () => {
+    const out = whatThisDealOwes(deal({
+      confirmed_settlement_date: inDays(3), transaction_type: 'refinance',
+    }), S, TODAY)
+    expect(out.filter(i => i.words === 'Nothing outstanding')).toHaveLength(0)
+  })
+
+  it('leaves a settlement further out than the week alone', () => {
+    const out = whatThisDealOwes(deal({
+      confirmed_settlement_date: inDays(20),
+      emails_sent: [{ template: 'settlement_numbers', at: inDays(-1) }],
+    }), S, TODAY)
+    expect(out.filter(i => i.kind === 'dated')).toHaveLength(0)
+  })
+})
+
+describe('could settle this month', () => {
+  it('takes a refinance lodged this month with nothing booked', () => {
+    const out = whatThisDealOwes(deal({
+      lodged_at: '2026-11-10', bc_data: { template: 'refinance_only' },
+    }), S, TODAY)
+    expect(out.map(i => i.kind)).toContain('could')
+  })
+
+  it('and leaves a purchase lodged this month out of it', () => {
+    // A purchase carries its own date. It belongs here on that date, not on
+    // having been lodged.
+    const out = whatThisDealOwes(deal({
+      lodged_at: '2026-11-10', bc_data: { template: 'purchase' },
+    }), S, TODAY)
+    expect(out.filter(i => i.kind === 'could')).toHaveLength(0)
+  })
+
+  it('takes a purchase whose contract settles this month', () => {
+    const out = whatThisDealOwes(deal({
+      transaction_type: 'purchase', expected_settlement_date: '2026-11-28',
+    }), S, TODAY)
+    const could = out.filter(i => i.kind === 'could')
+    expect(could).toHaveLength(1)
+    expect(could[0].words).toBe('Contract settles this month, not booked')
+  })
+
+  it('drops it the moment a date is confirmed', () => {
+    const out = whatThisDealOwes(deal({
+      transaction_type: 'purchase', expected_settlement_date: '2026-11-28',
+      confirmed_settlement_date: '2026-11-28',
+    }), S, TODAY)
+    expect(out.filter(i => i.kind === 'could')).toHaveLength(0)
+  })
+
+  it('ignores a contract settling in another month', () => {
+    const out = whatThisDealOwes(deal({
+      transaction_type: 'purchase', expected_settlement_date: '2027-02-10',
+    }), S, TODAY)
+    expect(out.filter(i => i.kind === 'could')).toHaveLength(0)
+  })
+
+  it('ignores a refinance lodged in another month', () => {
+    const out = whatThisDealOwes(deal({
+      lodged_at: '2026-09-02', bc_data: { template: 'refinance_only' },
+    }), S, TODAY)
+    expect(out.filter(i => i.kind === 'could')).toHaveLength(0)
+  })
+
+  it('sorts the biggest first, because there is no size rule', () => {
+    // Fabio, asked about a cutoff: there is none. Everything that qualifies is
+    // listed, biggest first, so nothing is hidden under a line.
+    const items = morningList([
+      { id: 'small', deal_name: 'Small', lodged_at: '2026-11-10',
+        bc_data: { template: 'refinance_only' }, loan_amount: 300000 },
+      { id: 'big', deal_name: 'Big', lodged_at: '2026-11-11',
+        bc_data: { template: 'refinance_only' }, loan_amount: 1400000 },
+    ], S, TODAY).filter(i => i.kind === 'could')
+    expect(items.map(i => i.dealId)).toEqual(['big', 'small'])
+  })
+})
+
+describe('the box names', () => {
+  // "Gone quiet, it looks like the client gave up. It should be anything
+  // outside normal follow-up time. Change the name."
+  it('no longer blames the client', () => {
+    expect(KIND_HEADING.chase).toBe('Overdue a follow-up')
+    expect(Object.values(KIND_HEADING).join(' ').toLowerCase()).not.toContain('gone quiet')
+  })
+
+  it('every box has a line saying what is in it', () => {
+    for (const k of Object.keys(KIND_HEADING) as (keyof typeof KIND_HEADING)[]) {
+      expect(KIND_RULE[k].length).toBeGreaterThan(20)
+    }
+  })
+
+  it('and the five boxes are the five jobs', () => {
+    expect(Object.keys(KIND_HEADING))
+      .toEqual(['dated', 'could', 'nodate', 'chase', 'checkin'])
   })
 })
