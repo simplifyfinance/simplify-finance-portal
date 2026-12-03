@@ -21,10 +21,54 @@
 // it and nothing to get wrong. See app/review/[token]/page.tsx.
 import { emailShell, shellButton, FONT } from './email-shell'
 import { type Brand, DEFAULT_BRAND } from './brand'
-import { CHARITY_FALLBACK, type Charity } from './review-for-good'
+import { CHARITY_FALLBACK, logoFor, type Charity } from './review-for-good'
+import { siteUrl } from './site-url'
 
 const esc = (s: any) => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+// ONE CAUSE, WITH THEIR OWN LOGO WHERE WE HAVE ONE.
+//
+// 3 Dec 2026. Fabio: "make sure you use the bear we agreed on the link see you
+// changed again". The bear is a real file in public/, served from the portal,
+// same picture as the review page shows.
+//
+// THE WORDS DO NOT DEPEND ON THE PICTURE. Half of Outlook blocks images until
+// somebody presses Download pictures, so the name, the line and the link are
+// text and would read exactly the same with every image stripped out. The bear
+// is a nicety, never the message.
+//
+// WORD PAINTS FROM A bgcolor ON A CELL AND NOTHING ELSE, which is why this is a
+// table and not a flexbox, and why the inner cells carry no background of their
+// own - the box around them already has one. See scripts/check-email-html.sh.
+const cause = (c: Charity, accent: string) => {
+  // THE SPAN IS WRITTEN OUT IN FULL IN BOTH PLACES, ON PURPOSE. The guard reads
+  // this file, not the HTML it produces, so a span arriving through a variable
+  // looks to it like a paragraph with no span - which is the exact fault it
+  // exists to catch, and it cannot tell the difference. Two lines of repetition
+  // is the price of a check that cannot be fooled.
+  const words = `<strong style="color:#17140F;">${esc(c.name)}</strong>`
+    + `${c.line ? ` &mdash; ${esc(c.line)}` : ''}`
+    + `${c.learnUrl ? ` <a href="${esc(c.learnUrl)}" style="color:${accent};text-decoration:underline;">Read about them</a>` : ''}`
+  // EVERY CAUSE GETS THE SAME SHAPE, WITH OR WITHOUT A PICTURE. The first go at
+  // this gave Bear Cottage a bear and left Sydney Children's starting at the
+  // margin, so the two lines did not line up and the box looked half finished.
+  // A cause with no logo gets its colour in the same square instead.
+  const logo = logoFor(c.key)
+  // A COLOURED SQUARE IS A ONE-CELL TABLE, NOT A BACKGROUND ON THE OUTER CELL.
+  // The outer cell grows to the height of the text beside it, so the colour ran
+  // down two lines while the bear stayed 34 high and the two marks did not
+  // match. A table of its own is the only thing Word will keep square.
+  const mark = logo
+    ? `<img src="${siteUrl()}${logo}" width="34" height="34" alt="" style="display:block;width:34px;height:34px;border:0;border-radius:8px;" />`
+    : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="34" style="width:34px;"><tr><td width="34" height="34" bgcolor="${c.colour || '#107EA8'}" style="width:34px;height:34px;background-color:${c.colour || '#107EA8'};border-radius:8px;line-height:34px;font-size:0;">&nbsp;</td></tr></table>`
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 6px">
+  <tr>
+    <td width="34" valign="top" style="width:34px;">${mark}</td>
+    <td valign="top" style="padding:0 0 0 10px;"><p style="margin:0;font-family:${FONT};font-size:14.5px;line-height:1.55;color:#3a3a38;"><span style="color:#3a3a38;">${words}</span></p></td>
+  </tr>
+</table>`
+}
 
 const P = (text: string, extra = '') =>
   `<p style="margin:0 0 13px;font-family:${FONT};font-size:15px;line-height:1.62;color:#3a3a38;${extra}">`
@@ -62,7 +106,7 @@ ${causes.length ? `
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 13px">
   <tr><td bgcolor="#F7F4EF" style="background-color:#F7F4EF;border-radius:10px;padding:13px 15px;">
     <p style="margin:0 0 7px;font-family:${FONT};font-size:12px;font-weight:bold;letter-spacing:1px;color:#6F6A62;"><span style="color:#6F6A62;">YOU CHOOSE WHERE IT GOES</span></p>
-    ${causes.map(c => `<p style="margin:0 0 6px;font-family:${FONT};font-size:14.5px;line-height:1.55;color:#3a3a38;"><span style="color:#3a3a38;"><strong style="color:#17140F;">${esc(c.name)}</strong>${c.line ? ` &mdash; ${esc(c.line)}` : ''}${c.learnUrl ? ` <a href="${esc(c.learnUrl)}" style="color:${brand.accentColor};text-decoration:underline;">Read about them</a>` : ''}</span></p>`).join('')}
+    ${causes.map(c => cause(c, brand.accentColor)).join('')}
   </td></tr>
 </table>` : ''}
 ${P('It takes about 2 minutes. And to be clear, we donate on your behalf &mdash; it does not cost you anything.')}

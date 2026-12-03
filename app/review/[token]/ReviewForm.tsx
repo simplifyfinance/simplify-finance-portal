@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { submitReview, markPosted } from './actions'
+import { logoFor } from '@/lib/review-for-good'
 import type { Charity, ReviewLinks } from '@/lib/review-for-good'
 
 // THE CLIENT'S OWN SCREEN.
@@ -168,10 +169,19 @@ export default function ReviewForm(props: Props) {
                 display: 'flex', gap: 11, alignItems: 'flex-start', cursor: 'pointer',
                 border: `1px solid ${on ? accent : LINE}`, borderRadius: 11,
                 padding: '10px 11px', marginBottom: 8, background: on ? '#F7FCFF' : '#fff' }}>
+                {/* THEIR BEAR, NOT TWO LETTERS. 3 Dec 2026. This square has been
+                    showing "BC" since the day it shipped, on the one screen a
+                    client sees. Fabio: "make sure you use the bear we agreed on".
+                    A cause with no file still gets its colour, so nothing here can
+                    come out as a broken picture. */}
                 <span style={{ width: 40, height: 40, borderRadius: 9, flex: 'none',
                                background: c.colour, display: 'grid', placeItems: 'center',
                                overflow: 'hidden', color: '#fff', fontWeight: 800, fontSize: 11 }}>
-                  {initials(c.name)}
+                  {logoFor(c.key)
+                    ? <img src={logoFor(c.key)} alt={c.name}
+                           style={{ width: '100%', height: '100%', objectFit: 'cover',
+                                    display: 'block' }} />
+                    : initials(c.name)}
                 </span>
                 <span style={{ flex: 1 }}>
                   <span style={{ display: 'block', fontSize: 13.3, fontWeight: 700, color: INK,

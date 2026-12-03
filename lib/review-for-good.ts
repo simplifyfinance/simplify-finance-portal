@@ -408,6 +408,63 @@ export const CHARITY_FALLBACK: Charity[] = [
     learnUrl: 'https://www.schf.org.au/about-us', colour: '#8A2A82' },
 ]
 
+// ---------------------------------------------------------------------------
+// THEIR LOGO, NOT TWO LETTERS
+// ---------------------------------------------------------------------------
+//
+// 3 Dec 2026. Fabio sent the Bear Cottage logo the day before - "cna you use
+// their bear on the logo" - and the bear got as far as a mock and no further.
+// The client page has been drawing the letters BC in a pink square ever since,
+// which is the one screen a client actually sees.
+//
+// IT HANGS OFF THE KEY, IT IS NOT STORED. The charities are settings, which is
+// right - swapping one should be a Tuesday afternoon, not a ship. But a file in
+// public/ is not a setting, and a path saved in JSON is a path that outlives the
+// file. So the picture is looked up by key in code: a charity somebody adds
+// tomorrow has no file, gets no picture, and shows its colour, exactly as this
+// screen did before there was a bear.
+
+export const CHARITY_LOGOS: Record<string, string> = {
+  bear_cottage: '/charity-bear-cottage.png',
+}
+
+export const logoFor = (key: any): string => CHARITY_LOGOS[String(key || '')] || ''
+
+
+// ---------------------------------------------------------------------------
+// THE RUNNING TOTAL
+// ---------------------------------------------------------------------------
+//
+// Fabio, 3 Dec: "Add the view to the portal how we track when we publish the
+// donations on the bottom of the come."
+//
+// THREE NUMBERS AND THEY DO NOT MEAN THE SAME THING. Raised is what has been
+// promised to a client, the moment they reviewed. Paid is what has left the
+// bank. The gap between them is what Fabio owes right now, and it is the only
+// one of the three anybody can be embarrassed by, so it is never folded in.
+//
+// IT COUNTS REVIEWS, NOT PAYMENTS - same rule as the line a client reads, so
+// the screen and the page can never disagree about what has been raised.
+
+export type RunningTotal = {
+  people: number
+  raisedCents: number
+  paidCents: number
+  owedCents: number
+}
+
+export function runningTotal(rows: ReviewRow[]): RunningTotal {
+  const done = (rows || []).filter(r => r.reviewed_at)
+  let paid = 0
+  let owing = 0
+  for (const r of done) {
+    if (r.donated_at) paid += centsOf(r)
+    else owing += centsOf(r)
+  }
+  return { people: done.length, raisedCents: paid + owing, paidCents: paid, owedCents: owing }
+}
+
+
 export function charitiesFrom(settings: any): Charity[] {
   const raw = settings?.review_charities
   const list = Array.isArray(raw) ? raw : []

@@ -10,7 +10,7 @@ import {
   panelFor, panelSummary, stageOf, dueForAsk,
   isOwed, owed, owedForMonth, money, brokerRates,
   charitiesFrom, charityName, linksFor, replyLink, headline, namesForTransfer, CHARITY_FALLBACK,
-  counterIsPublic, counterLine,
+  counterIsPublic, counterLine, logoFor, runningTotal,
   type ReviewRow,
 } from './review-for-good'
 
@@ -388,5 +388,82 @@ describe('the names for the transfer', () => {
 
   it('is empty when nothing is owed', () => {
     expect(namesForTransfer([], null)).toBe('')
+  })
+})
+
+
+// ---------------------------------------------------------------------------
+// THE BEAR
+// ---------------------------------------------------------------------------
+//
+// Fabio, 2 Dec, sending the Bear Cottage logo: "cna you use their bear on the
+// logo". And on 3 Dec, finding letters there instead: "make sure you use the
+// bear we agreed on the link see you changed again!!!!!!!!!"
+
+describe('the logo on a cause', () => {
+  it('gives Bear Cottage their own bear', () => {
+    expect(logoFor('bear_cottage')).toBe('/charity-bear-cottage.png')
+  })
+
+  it('gives a charity nobody has a file for nothing at all, rather than a broken picture', () => {
+    expect(logoFor('schf_randwick')).toBe('')
+    expect(logoFor('some_charity_added_next_year')).toBe('')
+    expect(logoFor('')).toBe('')
+    expect(logoFor(null)).toBe('')
+    expect(logoFor(undefined)).toBe('')
+  })
+
+  it('is keyed, so renaming a charity in Settings cannot take the bear away', () => {
+    // The name is a setting and can be typed over. The key is not.
+    expect(logoFor('bear_cottage')).toBe('/charity-bear-cottage.png')
+  })
+})
+
+
+// ---------------------------------------------------------------------------
+// THE RUNNING TOTAL
+// ---------------------------------------------------------------------------
+//
+// Fabio, 3 Dec: "Add the view to the portal how we track when we publish the
+// donations on the bottom of the come."
+
+describe('the running total', () => {
+  it('counts a review the day it lands, not the day it is paid for', () => {
+    const t = runningTotal([
+      row({ reviewed_at: 'x' }),
+      row({ id: 'r2', reviewed_at: 'x' }),
+    ])
+    expect(t.people).toBe(2)
+    expect(t.raisedCents).toBe(DONATION_CENTS * 2)
+    expect(t.paidCents).toBe(0)
+    expect(t.owedCents).toBe(DONATION_CENTS * 2)
+  })
+
+  it('keeps paid and owed apart - the gap is what Fabio still has to transfer', () => {
+    const t = runningTotal([
+      row({ reviewed_at: 'x', donated_at: 'y' }),
+      row({ id: 'r2', reviewed_at: 'x', donated_at: 'y' }),
+      row({ id: 'r3', reviewed_at: 'x' }),
+    ])
+    expect(t.people).toBe(3)
+    expect(t.paidCents).toBe(DONATION_CENTS * 2)
+    expect(t.owedCents).toBe(DONATION_CENTS)
+    expect(t.raisedCents).toBe(t.paidCents + t.owedCents)
+  })
+
+  it('ignores a client who was asked and never answered', () => {
+    const t = runningTotal([row({ reviewed_at: 'x' }), row({ id: 'r2' })])
+    expect(t.people).toBe(1)
+    expect(t.raisedCents).toBe(DONATION_CENTS)
+  })
+
+  it('is all zeros on day one, and says so without falling over', () => {
+    expect(runningTotal([])).toEqual({ people: 0, raisedCents: 0, paidCents: 0, owedCents: 0 })
+    expect(runningTotal(null as any).people).toBe(0)
+  })
+
+  it('agrees with the line a client reads - one number, two places', () => {
+    const rows = [row({ reviewed_at: 'x' }), row({ id: 'r2', reviewed_at: 'x' })]
+    expect(counterLine(rows)).toContain(money(runningTotal(rows).raisedCents))
   })
 })

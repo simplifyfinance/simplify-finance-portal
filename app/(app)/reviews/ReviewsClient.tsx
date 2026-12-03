@@ -5,7 +5,8 @@ import { createSupabaseBrowser } from '@/lib/supabase-browser'
 import { checkedWrite } from '@/lib/checked-write'
 import {
   owed, owedForMonth, officeMonth, tally, money, brokerRates, headline,
-  namesForTransfer, replyLink, charitiesFrom,
+  namesForTransfer, replyLink, charitiesFrom, logoFor, runningTotal,
+  counterIsPublic, counterLine,
   type Charity, type ReviewRow,
 } from '@/lib/review-for-good'
 
@@ -79,6 +80,17 @@ export default function ReviewsClient({ rows, unreadable, why, brokerNames, char
     return [...by.entries()].sort((a, b) => b[0].localeCompare(a[0]))
   }, [all])
 
+  // THE RUNNING TOTAL AND WHETHER ANYBODY OUTSIDE CAN SEE IT.
+  //
+  // The switch lives in Settings as well, and both write the same column. This
+  // one is here because this is the screen where somebody is looking at the
+  // number and deciding whether it is big enough to show - which is the moment
+  // Fabio described: "I want the donations to be meaningful enough to then
+  // start obviously promoting how much we have donated."
+  const [shown, setShown] = useState<boolean>(counterIsPublic(settings))
+  const total = useMemo(() => runningTotal(all), [all])
+  const line = useMemo(() => counterLine(all), [all])
+
   const rates = useMemo(() => brokerRates(all), [all])
   const reviewed = useMemo(() => all.filter(r => r.reviewed_at), [all])
 
@@ -102,6 +114,26 @@ export default function ReviewsClient({ rows, unreadable, why, brokerNames, char
     setAll(prev => prev.map(r => ids.includes(String(r.id))
       ? { ...r, donated_at: when, donation_ref: ref.trim() || null } : r))
     setSaid(`${monthName(ym)} is marked as donated.`)
+  }
+
+  // ONE COLUMN, WRITTEN THE CHECKED WAY. Row level security refuses by handing
+  // back no rows and no error, so an unchecked update here would flip the button
+  // on screen and change nothing in the database - and the next person to open
+  // the page would find it off again with no explanation.
+  async function toggleCounter() {
+    const next = !shown
+    setBusy('counter'); setSaid('')
+    const supabase = createSupabaseBrowser()
+    const problem = await checkedWrite(
+      supabase.from('settings').update({ review_counter_public: next })
+        .eq('id', 'singleton').select('id'),
+      'the running total')
+    setBusy('')
+    if (problem) { setSaid(problem); return }
+    setShown(next)
+    setSaid(next
+      ? 'The running total is on the review page now.'
+      : 'The running total is hidden from clients again.')
   }
 
   async function copyNames() {
@@ -207,7 +239,15 @@ export default function ReviewsClient({ rows, unreadable, why, brokerNames, char
             return (
               <div key={c.key}
                    className="flex items-center gap-3 rounded-xl border border-line p-3">
-                <span className="h-9 w-9 flex-none rounded-lg" style={{ background: c.colour }} />
+                {/* THEIR BEAR. 3 Dec 2026 - the same picture the client sees on
+                    the review page, from the same lookup, so the two screens
+                    cannot drift apart. No file, no picture, just the colour. */}
+                <span className="h-9 w-9 flex-none overflow-hidden rounded-lg"
+                      style={{ background: c.colour }}>
+                  {logoFor(c.key) && (
+                    <img src={logoFor(c.key)} alt="" className="h-full w-full object-cover" />
+                  )}
+                </span>
                 <span className="min-w-0">
                   <span className="block truncate text-[13px] font-bold text-ink">{c.name}</span>
                   <span className="block text-[11.8px] text-muted">
@@ -285,6 +325,87 @@ export default function ReviewsClient({ rows, unreadable, why, brokerNames, char
             </p>
           </div>
         )}
+      </section>
+
+      {/* ------------------------------------------------------------------ */}
+      {/* THE RUNNING TOTAL, AND THE SWITCH THAT PUTS IT IN FRONT OF CLIENTS.
+          Fabio, 3 Dec: "Add the view to the portal how we track when we publish
+          the donations on the bottom of the come."
+
+          OFF UNTIL HE SAYS OTHERWISE - "I want the donations to be meaningful
+          enough to then start obviously promoting how much we have donated".
+          So the box below shows him the exact sentence a client would read,
+          whether or not anybody can read it yet, and one button decides. */}
+      <section className="rounded-xl border border-line bg-card p-[18px]">
+        <div className="flex items-baseline gap-3">
+          <h2 className="text-[15.5px] font-bold tracking-tight text-ink">The running total</h2>
+          <span className={`ml-auto rounded-full border px-2.5 py-1 text-[11px] font-bold
+                            ${shown ? 'border-done-edge bg-done-bg text-done'
+                                    : 'border-line bg-page text-muted'}`}>
+            {shown ? 'Showing on the review page' : 'Hidden from clients'}
+          </span>
+        </div>
+        <p className="mt-0.5 text-[12.5px] text-muted">
+          What sits at the bottom of the review page.{' '}
+          {shown ? 'Clients can see it now.' : 'Off until you say otherwise.'}
+        </p>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-line p-3">
+            <div className={KEY}>Counted</div>
+            <div className="mt-0.5 text-[22px] font-bold tracking-tight text-ink">{total.people}</div>
+            <div className="text-[11.5px] text-faint">
+              {total.people === 1 ? 'client who reviewed' : 'clients who reviewed'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-line p-3">
+            <div className={KEY}>Raised</div>
+            <div className="mt-0.5 text-[22px] font-bold tracking-tight text-ink">
+              {money(total.raisedCents)}</div>
+            <div className="text-[11.5px] text-faint">across both brands</div>
+          </div>
+          <div className="rounded-xl border border-line p-3">
+            <div className={KEY}>Paid so far</div>
+            <div className="mt-0.5 text-[22px] font-bold tracking-tight text-ink">
+              {money(total.paidCents)}</div>
+            <div className="text-[11.5px] text-faint">
+              {total.owedCents > 0 ? `${money(total.owedCents)} still owed` : 'nothing owed'}
+            </div>
+          </div>
+        </div>
+
+        {/* THE SENTENCE ITSELF, NOT A DESCRIPTION OF IT. Fabio should never have
+            to press the button to find out what the button does. */}
+        <div className="mt-4 rounded-xl bg-page p-4">
+          <div className={KEY}>What a client would see today</div>
+          <p className="mt-3 text-center text-[13.5px] leading-relaxed text-body">
+            {line
+              ? <><b className="text-ink">{line.split(' — ')[0]}</b>
+                  {line.includes(' — ') ? ` — ${line.split(' — ').slice(1).join(' — ')}` : ''}</>
+              : <span className="text-faint">
+                  Nothing yet. The line appears the moment the first review comes back.
+                </span>}
+          </p>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line-soft pt-4">
+          <button onClick={toggleCounter} disabled={busy === 'counter'}
+                  className={`rounded-lg px-4 py-2.5 text-[13px] font-bold text-white
+                              ${shown ? 'bg-ink' : 'bg-info'} disabled:opacity-60`}>
+            {busy === 'counter' ? 'Saving…'
+              : shown ? 'Hide it from clients' : 'Show it on the review page'}
+          </button>
+          <span className="text-[12.5px] text-muted">
+            {shown ? 'It is on the review page right now.'
+                   : 'Clients see it the moment you press this.'}
+          </span>
+        </div>
+
+        <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
+          It counts <b className="text-ink">reviews, not payments</b> &mdash; somebody who leaves
+          one today is in the number today, not after the month closes. One figure for the group,
+          across Simplify and Navigate, the way you asked.
+        </p>
       </section>
 
       {/* ------------------------------------------------------------------ */}
