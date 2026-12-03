@@ -875,7 +875,21 @@ export default function TodayPlan({
   // itself with nothing in it and a zero on the heading: "ALSO WAITING ON
   // SOMEBODY OUTSIDE - 0". "The screen is never blank" means a box that says
   // something when it is empty, not a box that draws when it has nothing.
-  const waitingBox = chaseList.length > 0 && (
+  // NOT ON A BROKER'S PAGE AT ALL - 4 Dec 2026.
+  //
+  // It was never on the mock. Fabio: "waiting on somebody outside. We never
+  // build that on the mock. The mock is what we did yesterday and what we did
+  // this week. That's it. Remove that section."
+  //
+  // And it was wrong as well as unwanted: its question mark said "deals with a
+  // lender or a valuer, nobody here can move them" while the row underneath
+  // read "With client" - because Waiting on your client only counts files with
+  // DOCUMENTS outstanding, so a file sitting with a client for any other
+  // reason fell through into this one. One box answering two questions, which
+  // is the exact fault this page was rebuilt to stop.
+  //
+  // Credit and admin keep theirs. For them it duplicates nothing.
+  const waitingBox = view !== 'broker' && chaseList.length > 0 && (
     <Card>
       {/* WHOSE DEALS. 12 Nov 2026: this counts only the deals of whoever is
         * signed in, while "Where the book is" four inches above counts the
@@ -912,15 +926,9 @@ export default function TodayPlan({
             of everything from lodgement to settlement; this is the window
             between lodgement and formal, which is a different thing and the
             only thing she can act on. */}
-        {meOfficerId ? 'Lodged, waiting on the bank'
-          : view === 'broker' ? 'Also waiting on somebody outside'
-          : 'Your deals, waiting on someone else'}
+        {/* No broker case any more - the box is credit's and admin's. */}
+        {meOfficerId ? 'Lodged, waiting on the bank' : 'Your deals, waiting on someone else'}
         {' '}&mdash; {chaseList.length}
-        {view === 'broker' && (
-          <span className="ml-2 inline-flex align-middle normal-case tracking-normal">
-            <WhatIsThisBox says="Deals with a lender or a valuer. Nobody here can move them." />
-          </span>
-        )}
       </div>
       {oldestFirst(chaseList, r => r.deal, now).slice(0, 6).map(({ deal, has }) => (
         <Row key={deal.id}>
@@ -1095,7 +1103,7 @@ export default function TodayPlan({
                 * lines up: one guard at the single door every press goes
                 * through, never a different screen. The box is identical; the
                 * send refuses. */}
-              <SendUsAFile deals={toSend} readOnly={readOnly}
+              <SendUsAFile deals={toSend} readOnly={readOnly} whose={meName}
                 onSent={() => window.location.reload()} />
             </div>
           )}
@@ -1256,7 +1264,7 @@ export default function TodayPlan({
                   <span className="rounded-full border border-done-edge bg-done-bg px-2 py-px
                                    text-[12px] font-extrabold text-done">{brokerYesterday.length}</span>
                 )}
-                <WhatIsThisBox says="What we did on your files yesterday." />
+                <WhatIsThisBox says="What we did on your files yesterday." align="right" />
               </div>
               {brokerYesterday.length === 0
                 ? <div className={SOFT}>Nothing closed on {dayMonth(yesterdayDate)}.</div>
@@ -1281,7 +1289,7 @@ export default function TodayPlan({
                   <span className="rounded-full border border-done-edge bg-done-bg px-2 py-px
                                    text-[12px] font-extrabold text-done">{finishedWeek.length}</span>
                 )}
-                <WhatIsThisBox says="Your files we finished and handed back this week." />
+                <WhatIsThisBox says="Your files we finished and handed back this week." align="right" />
               </div>
               {finishedWeek.length === 0
                 ? <div className={SOFT}>Nothing of yours has come back to you yet this week.</div>
@@ -1304,12 +1312,21 @@ export default function TodayPlan({
           {view === 'broker' && (
             <Card>
               <div className={CAP}>Start something</div>
+              {/* IT HAS TO LOOK DELIBERATE, NOT BROKEN - 4 Dec 2026.
+                  A washed-out blue block that does nothing when pressed reads
+                  as a bug: "the new dual card doesn't fucking work". So it is
+                  plainly a disabled control, and the line underneath says
+                  whose it is rather than leaving it to a hover. */}
               {readOnly ? (
-                <span className="inline-block cursor-default rounded-[9px] bg-brand-ink px-3.5 py-2
-                                 text-[12.5px] font-bold text-page opacity-40"
-                      title="Only the broker can start one of his own">
-                  + New deal card
-                </span>
+                <>
+                  <span className="inline-block cursor-default rounded-[9px] border border-line
+                                   bg-page px-3.5 py-2 text-[12.5px] font-bold text-faint">
+                    + New deal card
+                  </span>
+                  <p className="mt-2 text-[11.5px] text-faint">
+                    Only {meName.split(' ')[0] || 'they'} can start one of their own.
+                  </p>
+                </>
               ) : (
               <Link href="/deals?new=1"
                 className="inline-block rounded-[9px] bg-brand-ink px-3.5 py-2 text-[12.5px]

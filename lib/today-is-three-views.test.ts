@@ -143,7 +143,10 @@ describe('three views, and admin wins', () => {
     //      and "somebody outside" meant the client nearly every time.
     for (const want of [
       'Files we are working on',                   // broker
-      'Also waiting on somebody outside',          // broker
+      // 4 Dec 2026: gone from the broker's page. It was never on the mock,
+      // and its question mark said "a lender or a valuer" over rows that read
+      // "With client". Credit and admin keep their own version.
+      'Lodged, waiting on the bank',                // credit
       'Send us a file',                            // broker, new
       'Waiting on your client',                    // broker, new
       'The team today',                            // admin only, as of 15 Nov

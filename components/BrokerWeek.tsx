@@ -74,15 +74,19 @@ export default function BrokerWeek({ deals, now = new Date(), readOnly = false, 
             answer is for. Fabio: "somehting share when deals are going to be
             lodge so we can manage our workload kind of thing". */}
         <span className="text-[15.5px] font-bold tracking-[-.2px] text-ink">
-          Tell us when these are lodging
+          When will these lodge?
         </span>
         <span className="rounded-full border border-done-edge bg-done-bg px-2 py-px
                          text-[12px] font-extrabold text-done">{all.length}</span>
         <WhatIsThisBox says="Deals you have not given us a date for yet." />
       </div>
 
+      {/* 4 Dec 2026: "Tell us when these are lodging" was clumsy to read and it
+          told him what to do rather than asking him anything. Fabio: "terrible
+          fucking English. Like, change the sentence on that." It is a question
+          now, and the line under it says what the answer is for. */}
       <p className="mb-3 text-[12.6px] leading-relaxed text-muted">
-        It is how we plan the credit team&rsquo;s workload for the week.
+        Your answers are how we plan the credit team&rsquo;s week.
       </p>
 
       {all.length > 4 && (

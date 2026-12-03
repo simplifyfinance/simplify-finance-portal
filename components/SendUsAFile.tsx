@@ -19,8 +19,20 @@ import { dealMatches } from '@/lib/deal-search'
 // not started on. Same dealMatches() the Deals board uses, so an underscore in
 // a name is still a space.
 
-export default function SendUsAFile({ deals, readOnly = false, onSent }: {
+export default function SendUsAFile({ deals, whose = '', readOnly = false, onSent }: {
   deals: Array<{ id: string; deal_name?: string; where?: string }>
+  /**
+   * WHOSE PAGE THIS IS - 4 Dec 2026.
+   *
+   * The hover on the disabled button used to have a name typed into it, and
+   * the name was Keanen, because Keanen was on the mock I was looking at. So
+   * Justin would have been told that only Keanen can send Justin's files.
+   * Fabio: "the name in the broker page to be attached to the particular
+   * broker, not keying into everyone, because that was pretty dumb."
+   *
+   * Nothing on a person's page may carry anybody else's name.
+   */
+  whose?: string
   /** Somebody is looking at his page. SAME SCREEN, refused write - 4 Dec 2026.
     * Fabio: "I see what he sees. Otherwise there's no fucking point of me
     * seeing what he sees if I'm seeing different things." */
@@ -104,7 +116,9 @@ export default function SendUsAFile({ deals, readOnly = false, onSent }: {
             </span>
           ) : (
             <button type="button" disabled={busy === d.id || readOnly}
-              title={readOnly ? 'Only Keanen can send his own files' : undefined}
+              title={readOnly
+                ? `Only ${whose.trim().split(/\s+/)[0] || 'the broker'} can send their own files`
+                : undefined}
               onClick={() => void send(d.id, String(d.deal_name || 'That file'))}
               className="flex-none rounded-[9px] bg-ink px-3.5 py-1.5 text-[12.5px] font-bold
                          text-page disabled:opacity-40">

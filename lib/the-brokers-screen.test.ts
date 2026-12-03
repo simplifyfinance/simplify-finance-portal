@@ -216,14 +216,36 @@ describe('somebody looking at it sees exactly his page', () => {
   })
 
   it('and so is sending us a file', () => {
-    expect(TODAY).toContain('<SendUsAFile deals={toSend} readOnly={readOnly}')
+    expect(TODAY).toContain('<SendUsAFile deals={toSend} readOnly={readOnly} whose={meName}')
     expect(SEND).toContain('if (readOnly) return')
+  })
+
+  // NOTHING ON A PERSON'S PAGE CARRIES ANYBODY ELSE'S NAME - 4 Dec 2026.
+  //
+  // The hover on the disabled send button had "Keanen" typed into it, because
+  // Keanen was the name on the mock in front of me. Justin would have been
+  // told that only Keanen can send Justin's files. Fabio: "the name in the
+  // broker page to be attached to the particular broker, not keying into
+  // everyone, because that was pretty dumb."
+  it('and no broker is ever named on another broker\'s page', () => {
+    // Read the CODE, not the file. The note above the fix quotes the name that
+    // was wrong, and a check that reads prose as if it were instructions is a
+    // mistake this suite has made before.
+    const code = SEND.split('\n')
+      .filter(l => !l.trim().startsWith('//') && !l.trim().startsWith('*')
+                   && !l.trim().startsWith('/*'))
+      .join('\n')
+    expect(code).not.toContain('Keanen')
+    expect(code).toContain('whose.trim().split')
   })
 
   it('and the button that starts a new deal, inert rather than missing', () => {
     expect(TODAY, 'it used to disappear for the viewer')
       .not.toContain("{view === 'broker' && !readOnly && (")
-    expect(TODAY).toContain('Only the broker can start one of his own')
+    // It must also LOOK disabled rather than broken - a washed-out blue block
+    // that does nothing reads as a bug: "the new dual card doesn't fucking
+    // work". And it says whose it is on the page, not only on a hover.
+    expect(TODAY).toContain("can start one of their own")
   })
 
   // NO SECOND WORDING ANYWHERE. These are the two summaries that replaced the
@@ -270,9 +292,22 @@ describe('the page matches what was mocked', () => {
     expect(rail).toContain('What we finished this week')
   })
 
-  // AN EMPTY BOX WITH A ZERO ON IT. The guard was reading the unfiltered count
-  // after the list it draws had been narrowed.
-  it('and the chase box does not draw itself empty', () => {
-    expect(TODAY).toContain('const waitingBox = chaseList.length > 0 &&')
+  // AND THE BOX THAT WAS NEVER ON THE MOCK IS NOT ON A BROKER'S PAGE.
+  //
+  // Fabio: "waiting on somebody outside. We never build that on the mock. The
+  // mock is what we did yesterday and what we did this week. That's it. Remove
+  // that section."
+  it('and no chase box on a broker\'s page at all', () => {
+    expect(TODAY).toContain("const waitingBox = view !== 'broker' && chaseList.length > 0 &&")
+    expect(TODAY).not.toContain('Also waiting on somebody outside')
+  })
+
+  // THE QUESTION MARK HAS TO BE READABLE WHERE IT IS. The panel is 300px and
+  // the right-hand column is 330px, so one opened in that column ran off the
+  // edge of the screen: "when I press, it goes out of the screen."
+  it('and a tooltip in the right-hand column opens inwards', () => {
+    expect(HELP).toContain("align === 'right' ? 'right-0' : 'left-0'")
+    const rail = TODAY.slice(TODAY.indexOf('lg:w-[330px] lg:flex-none'))
+    expect((rail.match(/align="right"/g) || []).length).toBe(2)
   })
 })

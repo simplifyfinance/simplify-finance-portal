@@ -17,7 +17,19 @@ import { useState } from 'react'
 //
 // IT HANGS OVER THE ROWS rather than pushing them down, so opening it does not
 // move the thing somebody was about to press.
-export default function WhatIsThisBox({ says }: { says: string }) {
+export default function WhatIsThisBox({ says, align = 'left' }: {
+  says: string
+  /**
+   * WHICH WAY IT OPENS - 4 Dec 2026.
+   *
+   * The panel is 300px wide and the right-hand column is 330px, so one opened
+   * from a box in that column ran straight off the edge of the screen. Fabio:
+   * "when I press, it goes out of the screen. I can't read what it is."
+   *
+   * Anything in the right-hand column passes 'right'.
+   */
+  align?: 'left' | 'right'
+}) {
   const [open, setOpen] = useState(false)
   return (
     <span className="relative inline-flex">
@@ -30,9 +42,10 @@ export default function WhatIsThisBox({ says }: { says: string }) {
         ?
       </button>
       {open && (
-        <span className="absolute left-0 top-[24px] z-30 w-[300px] rounded-[10px] border-[1.5px]
-                         border-info-edge bg-card px-3.5 py-2.5 text-[12.5px] leading-relaxed
-                         text-body shadow-[0_10px_24px_rgba(0,0,0,.10)]">
+        <span className={`absolute top-[24px] z-30 w-[300px] max-w-[78vw] rounded-[10px]
+                          border-[1.5px] border-info-edge bg-card px-3.5 py-2.5 text-[12.5px]
+                          leading-relaxed text-body shadow-[0_10px_24px_rgba(0,0,0,.10)]
+                          ${align === 'right' ? 'right-0' : 'left-0'}`}>
           {says}
         </span>
       )}
