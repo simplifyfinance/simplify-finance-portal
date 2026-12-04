@@ -105,6 +105,58 @@ function LeaveDates({ who, onChange, label }: {
   )
 }
 
+/**
+ * WHO IS ON A LIST, WITHOUT SEVENTEEN TICK BOXES.
+ *
+ * 4 Dec 2026. Seventeen names in three rows of check boxes, twice on one pane.
+ * Fabio: "I don't like that. Like, just do a drop-down box. Why are you doing
+ * all the names like that?"
+ *
+ * He is right - a wall of names is a wall whether or not each one is a control,
+ * and almost all of them are always unticked. So it is a drop-down that adds
+ * one, and a chip each for the people actually on the list.
+ *
+ * STILL A LIST, NOT ONE PERSON. Both of these copy an email to however many
+ * people need it, and a plain drop-down would quietly throw that away.
+ */
+function WhoGetsIt({ all, picked, onChange, empty }: {
+  all: Array<{ id: any; full_name?: any }>
+  picked: string[]
+  onChange: (next: string[]) => void
+  empty: string
+}) {
+  const byId = new Map(all.map(p => [String(p.id), String(p.full_name || '')]))
+  const left = all.filter(p => !picked.includes(String(p.id)))
+  return (
+    <div className="rounded-lg border border-line px-3 py-2.5">
+      {picked.length === 0 ? (
+        <p className="mb-2 text-[12.5px] italic text-faint">{empty}</p>
+      ) : (
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          {picked.map(id => (
+            <span key={id}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line
+                         bg-page px-2.5 py-[3px] text-[12.5px] font-semibold text-ink">
+              {byId.get(id) || 'Somebody who has left'}
+              <button type="button" aria-label={`Take ${byId.get(id) || 'them'} off`}
+                onClick={() => onChange(picked.filter(x => x !== id))}
+                className="text-[13px] leading-none text-faint hover:text-chase">&times;</button>
+            </span>
+          ))}
+        </div>
+      )}
+      <select value="" aria-label="Add somebody"
+        onChange={e => { if (e.target.value) onChange([...picked, e.target.value]) }}
+        disabled={left.length === 0}
+        className="w-full rounded-lg border border-line px-3 py-2 text-[13px] text-ink
+                   focus:border-brand focus:outline-none disabled:opacity-40">
+        <option value="">{left.length ? '+ add somebody' : 'everybody is on this list'}</option>
+        {left.map(p => <option key={p.id} value={String(p.id)}>{p.full_name}</option>)}
+      </select>
+    </div>
+  )
+}
+
 export default function SettingsPage() {
   const [brands, setBrands] = useState(defaultBrands)
   const [brokers, setBrokers] = useState<BrokerRow[]>(defaultBrokers)
@@ -118,6 +170,30 @@ export default function SettingsPage() {
   // Fabio: "add somewhere in settign where we can change the person that gets
   // that email just in case." Nobody ticked means the email does not go.
   const [partnerNoteWatchers, setPartnerNoteWatchers] = useState<string[]>([])
+  // SEND IT NOW. 4 Dec 2026 - he set the list at ten past ten on a Friday,
+  // ten minutes after the clock had been. Waiting a week to find out whether a
+  // weekly email works is no way to build anything.
+  const [fridayBusy, setFridayBusy] = useState(false)
+  const [fridaySaid, setFridaySaid] = useState('')
+
+  async function sendFridayNow() {
+    setFridayBusy(true); setFridaySaid('')
+    try {
+      const res = await fetch('/api/friday-reminder')
+      const data = await res.json()
+      // IT SAYS WHAT HAPPENED, including the two quiet answers. A button that
+      // reports "done" when nothing was sent is how somebody waits a week for
+      // an email that was never coming.
+      setFridaySaid(!data?.ok ? 'It did not send. Tell Fabio.'
+        : data.sent ? `Sent to ${partnerNoteWatchers.length === 1 ? 'them' : 'them all'}.`
+        : data.why === 'nothing happened for anybody this week'
+          ? 'Nothing to send — no partner has anything to hear about this week.'
+          : 'Not sent — save the settings first.')
+    } catch {
+      setFridaySaid('It did not send. Tell Fabio.')
+    }
+    setFridayBusy(false)
+  }
   const [stageMoveNotificationUserId, setStageMoveNotificationUserId] = useState('')
   const [complianceIssuedNotificationUserId, setComplianceIssuedNotificationUserId] = useState('')
   const [complianceIssuedBackupUserId, setComplianceIssuedBackupUserId] = useState('')
@@ -708,17 +784,9 @@ export default function SettingsPage() {
               of how the day went. Nobody ticked means nobody is copied - the
               assessor still gets her own nudge. */}
           <div>
-            <label className="text-[11px] font-semibold text-faint block mb-1">The credit day — who is copied at 10:30 and at 4pm</label>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-lg border border-line px-3 py-2.5">
-              {userProfiles.map(p => (
-                <label key={p.id} className="flex items-center gap-2 text-[12.8px] text-ink cursor-pointer">
-                  <input type="checkbox" checked={creditDayWatchers.includes(String(p.id))}
-                    onChange={e => setCreditDayWatchers(x => e.target.checked
-                      ? [...x, String(p.id)] : x.filter(i => i !== String(p.id)))} />
-                  {p.full_name}
-                </label>
-              ))}
-            </div>
+            <label className="text-[11px] font-semibold text-faint block mb-1">Every day at 10:30am and 4pm — who is copied on the credit day</label>
+            <WhoGetsIt all={userProfiles} picked={creditDayWatchers}
+              onChange={setCreditDayWatchers} empty="Nobody is copied." />
             <p className="text-[11px] text-faint mt-1">
               Nobody ticked means nobody is copied, and the 4pm summary is not sent at all. The
               assessor always gets her own 10:30 email either way.
@@ -728,21 +796,22 @@ export default function SettingsPage() {
               this is the nudge to go and write to them, with who is overdue on
               it. See lib/the-friday-reminder.ts. */}
           <div>
-            <label className="text-[11px] font-semibold text-faint block mb-1">Friday — who is reminded to write to our referral partners</label>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-lg border border-line px-3 py-2.5">
-              {userProfiles.map(p => (
-                <label key={p.id} className="flex items-center gap-2 text-[12.8px] text-ink cursor-pointer">
-                  <input type="checkbox" checked={partnerNoteWatchers.includes(String(p.id))}
-                    onChange={e => setPartnerNoteWatchers(x => e.target.checked
-                      ? [...x, String(p.id)] : x.filter(i => i !== String(p.id)))} />
-                  {p.full_name}
-                </label>
-              ))}
+            <label className="text-[11px] font-semibold text-faint block mb-1">Every Friday at 10am — who is reminded to write to our referral partners</label>
+            <WhoGetsIt all={userProfiles} picked={partnerNoteWatchers}
+              onChange={setPartnerNoteWatchers} empty="Nobody is reminded, so the email is not sent." />
+            <div className="mt-2 flex flex-wrap items-center gap-2.5">
+              <button type="button" disabled={fridayBusy || partnerNoteWatchers.length === 0}
+                onClick={() => void sendFridayNow()}
+                className="rounded-lg border border-line bg-page px-3 py-1.5 text-[12.5px]
+                           font-bold text-ink disabled:opacity-40">
+                {fridayBusy ? 'Sending…' : 'Send it now'}
+              </button>
+              <span className="text-[11.5px] text-faint">{fridaySaid}</span>
             </div>
-            <p className="text-[11px] text-faint mt-1">
-              Friday morning, and only when a partner has something to hear about. Nobody ticked
-              means the email is not sent at all. No referral partner ever hears from the portal —
-              this is the reminder to go and write to them yourself.
+            <p className="text-[11px] text-faint mt-1.5">
+              10am every Friday, and only when a partner has something to hear about. Nobody on the
+              list means the email is not sent at all. No referral partner ever hears from the
+              portal — this is the reminder to go and write to them yourself.
             </p>
           </div>
           <div>

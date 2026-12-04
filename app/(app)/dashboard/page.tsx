@@ -1,3 +1,20 @@
+// TODAY IS NEVER SERVED FROM A CACHE - 4 Dec 2026.
+//
+// Kylie refreshed her Today and was handed a screen that did not match the
+// database: five files on Katie's day where the row says eight, with an order
+// of three on it. Two of the five were not on her day at all any more.
+//
+// This page had no cache instruction of any kind, so Next.js was free to hand
+// back a copy it already had. A refresh that does not actually refresh is how
+// two people in one office end up arguing about whose screen is right.
+//
+// Fabio: "It's the same portal. I do something, it updates for the whole
+// fucking portal. So how does an old screen exist?"
+//
+// It does not any more. Every load of this page goes to the database.
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
 import { everyRow } from '@/lib/the-whole-book'
 import { threeDays } from '@/lib/the-credit-day'
 import { askOn } from '@/lib/a-slot-each'

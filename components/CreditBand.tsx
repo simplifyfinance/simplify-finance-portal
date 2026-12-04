@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import SetHerOrder from '@/components/SetHerOrder'
-import { seenState } from '@/lib/the-order-from-above'
+import { seenState, orderFrom } from '@/lib/the-order-from-above'
 import { creditMorning, othersFor, type CreditPerson } from '@/lib/the-credit-morning'
 import { OFFICE } from '@/lib/same-date-everywhere'
 import { bandState, dayLabel, dayWord } from '@/lib/the-credit-day'
@@ -90,7 +90,26 @@ export default function CreditBand({ team, me, days, plansByDay, history = {},
       }
     }
     const id = setInterval(tick, 90_000)
-    return () => clearInterval(id)
+    // AND THE MOMENT SOMEBODY COMES BACK TO THE TAB - 4 Dec 2026.
+    //
+    // The ninety seconds only ever ran while the tab was in front, which is
+    // right - a tab behind Outlook asking for the whole book all day is load
+    // for nobody. But it meant a tab that had been behind something came back
+    // showing whatever it held when it was last looked at, and somebody read
+    // it before the next tick.
+    //
+    // So returning to the tab is itself a tick. It fires once, when a person
+    // is actually about to read the screen.
+    const back = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        router.refresh()
+      }
+    }
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', back)
+    return () => {
+      clearInterval(id)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', back)
+    }
   }, [router])
 
   // NO ASSESSORS, NO BAR. An empty black bar is furniture.
@@ -205,8 +224,27 @@ export default function CreditBand({ team, me, days, plansByDay, history = {},
                       i === 0 ? 'text-brand-ink' : 'text-muted'}`}>
                       {dayLabel(d, days[0])}
                     </span>
+                    {/* THE NUMBER IS THE LIST, OR IT IS NOT A NUMBER - 4 Dec 2026.
+                      *
+                      * This counted deal_ids - every file on her day. The rows
+                      * underneath draw the ORDER when one has been sent, which
+                      * is a shorter list. So the corner said 8 over 3 rows,
+                      * and two people comparing screens had no way to tell
+                      * which number was the real one.
+                      *
+                      * It counts what is drawn. When an order has been sent it
+                      * says so, rather than leaving the rest of her day
+                      * invisible and uncounted. */}
                     <span className="ml-auto text-[10.5px] text-faint">
-                      {(mine[d]?.deal_ids || []).length || ''}
+                      {(() => {
+                        const all = (mine[d]?.deal_ids || []).length
+                        const sent = orderFrom(mine[d])?.dealIds?.length
+                        if (!all) return ''
+                        if (typeof sent === 'number' && sent !== all) {
+                          return `${sent} of ${all}`
+                        }
+                        return all
+                      })()}
                     </span>
                   </div>
                   <SetHerOrder

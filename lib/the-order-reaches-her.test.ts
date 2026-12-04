@@ -374,3 +374,72 @@ describe('a file she already has a day for', () => {
     expect(SET).toContain('const rest = deals.filter(d =>')
   })
 })
+
+
+// ---------------------------------------------------------------------------
+// AN ORDER REORDERS HER DAY. IT DOES NOT REPLACE IT - 4 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// Katie's Friday had eight files on it. An order was sent at 8:52 naming
+// three - and those three were literally the first three ids of the eight, in
+// the same sequence. It was "do these first".
+//
+// The screen read the order as her whole day, so the other five vanished.
+// Still on the row in the database, drawn nowhere, counted by nothing.
+//
+// Fabio, after two hours of comparing his screen with Kylie's while I guessed
+// at caches and permissions: "Katie doesn't have 3 deals to do today. She has
+// fucking 5." He was right, and the proof was one row - deal_ids had eight,
+// order_from.dealIds had the first three of them.
+describe('an order is the top of her day, not the whole of it', () => {
+  it('keeps every file on her day, with the ordered ones first', () => {
+    expect(SET).toContain('const savedIds: string[] = (() => {')
+    expect(SET).toContain('...hers.filter(id => !named.has(id))')
+  })
+
+  // NOTHING ON HER DAY CAN BE MADE INVISIBLE by somebody sending an order
+  // about part of it. The old line is what did that.
+  it('and never treats the order as the list', () => {
+    expect(SET, 'this is the line that lost five of her eight')
+      .not.toContain("existing?.dealIds?.length ? existing.dealIds : (plan?.deal_ids || []).map(String)")
+  })
+
+  // HER DAY IS THE LIST OF RECORD. An order naming a file that has since come
+  // off her day is dropped, not resurrected.
+  it('and an order naming a file she no longer has does not bring it back', () => {
+    expect(SET).toContain('told.filter(id => hers.includes(id))')
+  })
+
+  // AND THE COUNT IN THE CORNER SAYS BOTH NUMBERS rather than one of them.
+  it('while the band says how many were ordered out of how many she has', () => {
+    expect(BAND).toContain('orderFrom(mine[d])?.dealIds?.length')
+    expect(BAND).toContain('`${sent} of ${all}`')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// TODAY IS NEVER SERVED FROM A CACHE - 4 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// Kylie refreshed and was handed a screen that did not match the database.
+// The page carried no cache instruction at all, so Next.js was free to return
+// a copy it already had.
+//
+// Fabio: "It's the same portal. I do something, it updates for the whole
+// fucking portal. So how does an old screen exist?"
+describe('nobody reads an old screen', () => {
+  const PAGE2 = readFileSync('app/(app)/dashboard/page.tsx', 'utf8')
+
+  it('every load of Today goes to the database', () => {
+    expect(PAGE2).toContain("export const dynamic = 'force-dynamic'")
+    expect(PAGE2).toContain('export const revalidate = 0')
+  })
+
+  // AND COMING BACK TO THE TAB IS ITSELF A TICK. The ninety seconds only ever
+  // ran while the tab was in front, so a tab that had been behind something
+  // came back showing whatever it held when it was last looked at.
+  it('and returning to the tab refreshes it before anybody reads it', () => {
+    expect(BAND).toContain("addEventListener('visibilitychange', back)")
+    expect(BAND).toContain("removeEventListener('visibilitychange', back)")
+  })
+})

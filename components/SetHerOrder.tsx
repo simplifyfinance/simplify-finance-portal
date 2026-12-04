@@ -138,8 +138,37 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
   // WHAT IS SAVED RIGHT NOW, so the button can tell whether you changed
   // anything. One expression, used to seed the state and to compare against it
   // - two copies of this would drift and the button would lie.
-  const savedIds: string[] =
-    existing?.dealIds?.length ? existing.dealIds : (plan?.deal_ids || []).map(String)
+  /**
+   * AN ORDER REORDERS HER DAY. IT DOES NOT REPLACE IT - 4 Dec 2026.
+   *
+   * Katie's Friday had eight files on it. An order was sent at 8:52 naming
+   * three - and those three were literally the first three of the eight, in
+   * the same sequence. It was "do these first".
+   *
+   * This line read the order as her whole day, so the other FIVE vanished off
+   * the screen. Still on the row in the database, drawn nowhere, counted by
+   * nothing. Fabio, comparing his screen with Kylie's for two hours: "Katie
+   * doesn't have 3 deals to do today. She has fucking 5."
+   *
+   * He was right and I spent that time guessing at caches and permissions.
+   * The proof was one row: deal_ids had eight, order_from.dealIds had the
+   * first three of them.
+   *
+   * SO IT IS THE ORDER, THEN THE REST OF HER DAY. The named ones first, in the
+   * order somebody put them in, and then everything else she was already
+   * carrying. Nothing on her day can be made invisible by somebody sending an
+   * order about part of it.
+   */
+  const savedIds: string[] = (() => {
+    const hers: string[] = (plan?.deal_ids || []).map((x: any) => String(x)).filter(Boolean)
+    const told: string[] = (existing?.dealIds || []).map((x: any) => String(x)).filter(Boolean)
+    if (told.length === 0) return hers
+    const named = new Set(told)
+    // An order may name a file that has since come off her day; it is dropped
+    // rather than resurrected, because her day is the list of record.
+    const onHerDay = hers.length ? told.filter(id => hers.includes(id)) : told
+    return [...onHerDay, ...hers.filter(id => !named.has(id))]
+  })()
   const [ids, setIds] = useState<string[]>(savedIds)
   const [note, setNote] = useState(existing?.note || '')
   // HER FIRST NAME. The box is hers and it should say so in the way anybody

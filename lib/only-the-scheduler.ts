@@ -27,3 +27,25 @@ export function onlyTheScheduler(req: { headers: { get(name: string): string | n
   // the secret is set, or wrong, or missing.
   return { refusal: NextResponse.json({ ok: false }, { status: 401 }) }
 }
+
+/**
+ * OR AN ADMIN PRESSING SEND NOW - 4 Dec 2026.
+ *
+ * Fabio set the Friday reminder at ten past ten on a Friday, which is ten
+ * minutes after the clock had already been and gone: "make sure Alan's email
+ * goes out now because it's past 10 o'clock when I clicked."
+ *
+ * Waiting a week to find out whether a weekly email works is not a way to
+ * build anything, so Settings has a Send it now beside it.
+ *
+ * IT IS STILL TWO QUESTIONS, NOT ONE. The clock proves itself the way it
+ * always did; a person has to be signed in AND an admin. Nothing here lets a
+ * browser with no session through, which is what this file exists to stop.
+ */
+export function theClockOrAnAdmin(
+  req: { headers: { get(name: string): string | null } },
+  isAdmin: boolean,
+): { refusal: NextResponse | null } {
+  if (isAdmin) return { refusal: null }
+  return onlyTheScheduler(req)
+}

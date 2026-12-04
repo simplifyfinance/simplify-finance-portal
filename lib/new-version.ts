@@ -17,6 +17,52 @@ export const BUILD = process.env.NEXT_PUBLIC_BUILD_ID || 'dev'
 /** Ask again on this cycle, and whenever the tab is looked at again. */
 export const CHECK_MS = 5 * 60 * 1000
 
+/**
+ * AND ONCE A MINUTE ON THE SCREENS THAT RELOAD THEMSELVES - 4 Dec 2026.
+ *
+ * Five minutes is right for a page somebody is working in: the line appears,
+ * they finish the sentence, they press it. It is too long for Today, which is
+ * the screen two people read out loud to each other.
+ *
+ * Fabio and Kylie spent two hours on three files against five. The data was
+ * identical and current on both screens; her tab was running the morning's
+ * build, because a tab keeps the code it downloaded however often the data
+ * refreshes.
+ */
+export const FAST_CHECK_MS = 60 * 1000
+
+/**
+ * WHICH SCREENS RELOAD THEMSELVES RATHER THAN ASKING.
+ *
+ * Today only, for now. It is read rather than written, it is the one two
+ * people compare, and nothing on it is lost by reloading - the note boxes are
+ * covered by somebodyIsTyping() below.
+ *
+ * A fact find, a BC, a compliance pack: never. Those reload when somebody
+ * presses the button, because a sentence half typed is worth more than being
+ * a minute newer.
+ */
+export function reloadsItself(path: unknown): boolean {
+  const p = String(path ?? '').trim()
+  return p === '/dashboard' || p.startsWith('/dashboard?')
+}
+
+/**
+ * IS SOMEBODY MID-SENTENCE.
+ *
+ * The credit band carries a note box on every day of every assessor, and the
+ * whole reason the old behaviour waited for a click is that reloading over
+ * somebody's typing is unforgivable. So the automatic reload asks this first
+ * and keeps asking until the answer is no.
+ */
+export function somebodyIsTyping(el: unknown): boolean {
+  const node = el as { tagName?: unknown; isContentEditable?: unknown } | null
+  if (!node) return false
+  const tag = String(node.tagName ?? '').toUpperCase()
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+  return node.isContentEditable === true
+}
+
 /** Where the question is asked. */
 export const VERSION_URL = '/api/version'
 

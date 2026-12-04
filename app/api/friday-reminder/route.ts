@@ -21,7 +21,8 @@
 // at the top of lib/the-credit-day.ts, which had to learn the same lesson.
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdmin } from '@/lib/supabase-admin'
-import { onlyTheScheduler } from '@/lib/only-the-scheduler'
+import { theClockOrAnAdmin } from '@/lib/only-the-scheduler'
+import { createSupabaseServer } from '@/lib/supabase-server'
 import { everyRow } from '@/lib/the-whole-book'
 import { todayYmd } from '@/lib/periods'
 import { periodsFor } from '@/lib/the-partner-note'
@@ -29,9 +30,28 @@ import { partnersDue, worthSending, subjectFor, openingLine } from '@/lib/the-fr
 import { notifyFridayPartners } from '@/lib/salestrekker-notify'
 
 export async function GET(req: NextRequest) {
-  // WHO IS CALLING. Without this anybody could set the email off by opening a
-  // web address. See lib/only-the-scheduler.ts.
-  const { refusal } = onlyTheScheduler(req)
+  // WHO IS CALLING: the clock, or an admin pressing Send it now.
+  //
+  // 4 Dec 2026. Fabio ticked Alan at ten past ten on a Friday - ten minutes
+  // after the clock had been: "make sure Alan's email goes out now because
+  // it's past 10 o'clock when I clicked." Waiting a week to find out whether a
+  // weekly email works is no way to build anything.
+  //
+  // Signed in AND an admin, or the scheduler's own proof. Nothing else.
+  // See lib/only-the-scheduler.ts.
+  let isAdmin = false
+  try {
+    const session = await createSupabaseServer()
+    const { data: { user } } = await session.auth.getUser()
+    if (user) {
+      const { data: me } = await session.from('user_profiles')
+        .select('role').eq('id', user.id).single()
+      isAdmin = (me as any)?.role === 'admin'
+    }
+  } catch {
+    // No session is not an error here - it is the ordinary case, the clock.
+  }
+  const { refusal } = theClockOrAnAdmin(req, isAdmin)
   if (refusal) return refusal
 
   const admin = createSupabaseAdmin()
