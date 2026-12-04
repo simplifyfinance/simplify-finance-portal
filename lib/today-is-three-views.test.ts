@@ -72,10 +72,35 @@ describe('three views, and admin wins', () => {
       expect(line, 'admin must be asked before the broker key').toBeLessThan(brokerLine)
     })
 
-    it('and looking at a broker/admin draws the screen they actually see', () => {
+    // 4 Dec 2026: IT READS THE SAME COLUMN THEIR OWN SESSION READS.
+    //
+    // This asked "is the person being looked at an admin", which is not the
+    // question their own login asks - that one asks auth_sees_all_deals().
+    // The two disagree for half the office: Belle, Cris, Ellie, Julian, Ria
+    // and Wella are all role 'staff' with sees_all_deals true, so each of them
+    // signs in to the run-through while anybody viewing them was shown a
+    // broker's page. A screen none of them has ever seen.
+    //
+    // Fabio: "Every fucking time I press the button on any of these
+    // motherfuckers on this list, I see their screen, their live screen, not a
+    // version of it."
+    it('and looking at somebody draws the screen their own login draws', () => {
       expect(dash, 'this said "an admin, but only if not also a broker"')
         .not.toContain("!creditOfficerId && !brokerKey && profile?.role === 'admin'")
-      expect(dash).toContain("!creditOfficerId && profile?.role === 'admin'")
+      expect(dash, 'a role is not the question their own session asks')
+        .not.toContain("!creditOfficerId && profile?.role === 'admin'")
+      expect(dash).toContain("? !!(profile as any)?.sees_all_deals")
+      expect(dash).toContain("sees_all_deals')")
+    })
+
+    // AND THEIR DATA, NOT THE VIEWER'S. Every read ran as whoever was signed
+    // in, so row level security filtered the book by the VIEWER before the
+    // page saw it - two admins could open one person's Today and be shown two
+    // different books, with nothing on either saying so.
+    it('and reads their rows, not the rows the viewer happens to be allowed', () => {
+      expect(dash).toContain('const read = viewingId ? createSupabaseAdmin() : supabase')
+      expect(dash).toContain("read.from('daily_plans')")
+      expect(dash).toContain("read\n    .from('deals')")
     })
   })
 

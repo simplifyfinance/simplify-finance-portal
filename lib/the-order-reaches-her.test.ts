@@ -342,3 +342,35 @@ describe('the lodging list tells the brokers apart', () => {
     expect(RUN).toContain('Nothing of theirs matches that.')
   })
 })
+
+
+// ---------------------------------------------------------------------------
+// ONE FILE, ONE DAY - 4 Dec 2026
+// ---------------------------------------------------------------------------
+//
+// Fabio: "If I allocate a cliebnt on today they shouldnt be visieable on the
+// next day."
+//
+// Rochelle Lyle was on Katie's Today and still sitting in Monday's list of
+// files to add. Each column only knew about its own day, so a file already
+// given to her read as unallocated everywhere else - and adding it again would
+// have put one deal on two days, which is two people's idea of when it is
+// being done.
+describe('a file she already has a day for', () => {
+  it('is not offered again on her other days', () => {
+    expect(SET).toContain('takenElsewhere')
+    expect(SET).toContain('!onAnotherDay.has(String(d.id))')
+  })
+
+  // THE BAND KNOWS ALL THREE DAYS; the column only ever knew its own. This is
+  // the one place that can answer it, so this is where the answer comes from.
+  it('because the band hands each day the other two', () => {
+    expect(BAND).toContain('takenElsewhere={days.filter(x => x !== d)')
+    expect(BAND).toContain("(mine[x]?.deal_ids || []).map(String)")
+  })
+
+  // GONE, NOT GREYED. It already has a day; there is nothing to decide.
+  it('and it is taken out of the list rather than marked', () => {
+    expect(SET).toContain('const rest = deals.filter(d =>')
+  })
+})

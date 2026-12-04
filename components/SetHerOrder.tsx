@@ -65,7 +65,8 @@ const ARROW = 'rounded-[3px] border border-line bg-page px-[4px] py-[2px] text-[
 
 export default function SetHerOrder({ officerId, name, planDate, plan, deals, me, onDone,
   others = [], framed = true, history = [], flags = {}, myKey = '', myAsk = null,
-  brokerNames = {}, brokerColours = {}, isToday = false, dayWords = 'that day' }: {
+  brokerNames = {}, brokerColours = {}, isToday = false, dayWords = 'that day',
+  takenElsewhere = [] }: {
   officerId: string
   name: string
   /**
@@ -110,6 +111,19 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
   isToday?: boolean
   /** "Friday", "Monday" - for the sentence an empty column carries. */
   dayWords?: string
+  /**
+   * ALREADY ON ONE OF HER OTHER DAYS - 4 Dec 2026.
+   *
+   * Fabio: "If I allocate a cliebnt on today they shouldnt be visieable on the
+   * next day."
+   *
+   * Rochelle Lyle was on Katie's Today and still sitting in Monday's list of
+   * files to add. Each column only knew about its own day, so a file given to
+   * her for Friday looked unallocated on Monday - and adding it there would
+   * have put one deal on two days, which is two people's idea of when it is
+   * being done.
+   */
+  takenElsewhere?: string[]
   /** broker key -> their name, for the chip on the row. 3 Dec 2026. */
   brokerNames?: Record<string, string>
   /** broker key -> their colour, the same one the Deals board uses. */
@@ -200,7 +214,11 @@ export default function SetHerOrder({ officerId, name, planDate, plan, deals, me
 
   const byId = new Map(deals.map(d => [String(d.id), d]))
   const chosen = ids.map(id => byId.get(id)).filter(Boolean) as typeof deals
-  const rest = deals.filter(d => !ids.includes(String(d.id)))
+  // A FILE ON ANOTHER OF HER DAYS IS NOT A FILE TO ADD. Not greyed out, not
+  // marked - gone. It already has a day.
+  const onAnotherDay = new Set((takenElsewhere || []).map(String))
+  const rest = deals.filter(d =>
+    !ids.includes(String(d.id)) && !onAnotherDay.has(String(d.id)))
   const found = look.trim() ? rest.filter(d => dealMatches(d, look.trim())) : rest
 
   async function send() {

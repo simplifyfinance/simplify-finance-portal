@@ -226,6 +226,8 @@ export default function CreditBand({ team, me, days, plansByDay, history = {},
                     brokerColours={brokerColours}
                     isToday={i === 0}
                     dayWords={i === 0 ? 'today' : dayWord(d)}
+                    takenElsewhere={days.filter(x => x !== d)
+                      .flatMap(x => (mine[x]?.deal_ids || []).map(String))}
                     onDone={() => router.refresh()}
                   />
                 </div>

@@ -5,6 +5,7 @@ import { stillCredits } from '@/lib/credits-open-files'
 import { brokerKey as bk } from '@/lib/broker-key'
 import { brokerColourMap } from '@/lib/board-settings'
 import { createSupabaseServer } from '@/lib/supabase-server'
+import { createSupabaseAdmin } from '@/lib/supabase-admin'
 import { realDealsOnly, REAL_DEALS_OR } from '@/lib/test-deal'
 import { LIGHT_SELECT, HEAVY_SELECT, whoNeedsTheDetail, withTheDetail }
   from '@/lib/the-columns-a-screen-needs'
@@ -51,7 +52,7 @@ export default async function Dashboard(
 
   const { data: profile } = await supabase
     .from('user_profiles')
-    .select('role, broker_key, full_name, no_today')
+    .select('role, broker_key, full_name, no_today, sees_all_deals')
     .eq('id', whoseId)
     .single()
 
@@ -73,6 +74,30 @@ export default async function Dashboard(
   if (!viewingId && (profile as any)?.no_today) redirect('/settlements')
 
   const brokerKey = profile?.broker_key || null
+
+  // ---------------------------------------------------------------------
+  // VIEW AS SOMEBODY IS THEIR SCREEN. NOT A VERSION OF IT.
+  // ---------------------------------------------------------------------
+  //
+  // 4 Dec 2026. Fabio, after I had spent an afternoon explaining which box
+  // computed what: "When Kylie logs into today, she has her screen. I want her
+  // screen when I press a button to see it as Kylie. Stop looking at rules.
+  // Just share the same fucking screen."
+  //
+  // The page already took its SEAT from the person being looked at - their
+  // profile, their credit officer id, their broker key. What it did not take
+  // was their DATA. Every query below ran as whoever was signed in, so row
+  // level security filtered the deals by the VIEWER before the page ever saw
+  // them. Two admins could open the same person's Today and be shown two
+  // different books, and neither screen said so.
+  //
+  // So when somebody is being looked at, the reads go through the admin
+  // client: one set of rows, the same for every viewer, every time.
+  //
+  // WHO CAN DO THIS IS NOT WIDENED BY A SINGLE PERSON. lookingAt() returns
+  // null unless mayViewAs() says yes, and that is a list of one. The picker
+  // only ever offers people already on this screen. See lib/view-as.ts.
+  const read = viewingId ? createSupabaseAdmin() : supabase
 
   const { data: creditOfficerRecord } = await supabase
     .from('credit_officers')
@@ -152,8 +177,20 @@ export default async function Dashboard(
   // if they are not also a broker". So looking at Mark drew a broker's screen
   // - a screen Mark has never seen, because when he signs in he gets the
   // run-through. Admin supersedes broker here too.
+  // WHICH SCREEN THEY ACTUALLY GET WHEN THEY SIGN IN - 4 Dec 2026.
+  //
+  // This asked "is the person being looked at an admin", which is NOT the
+  // question their own login asks. Their own login asks auth_sees_all_deals().
+  //
+  // Those two disagree for half the office. Belle, Cris, Ellie, Julian, Ria and
+  // Wella are all role 'staff' with sees_all_deals true - so each of them signs
+  // in and gets the run-through, and anybody looking at them through View as
+  // was shown a broker's page instead. A screen none of them has ever seen.
+  //
+  // So it reads the same column their own session reads, off their row. One
+  // question, one answer, whoever is asking it.
   const theirScreen = viewingId
-    ? (!creditOfficerId && profile?.role === 'admin')
+    ? !!(profile as any)?.sees_all_deals
     : !!seesAll
   const hasTeamAccess = !!seesAll || keys.length > 1
   // WHICH OF THE THREE TODAYS THIS IS. The same answer TodayPlan draws from,
@@ -171,7 +208,7 @@ export default async function Dashboard(
   //
   // So: every column but those five, for every deal. Then the five, only for
   // the deals anybody can still act on. See lib/the-columns-a-screen-needs.ts.
-  const { rows: rawLight } = await everyRow<any>((from, to) => supabase
+  const { rows: rawLight } = await everyRow<any>((from, to) => read
     .from('deals')
     .select(`${LIGHT_SELECT}, clients(first_name, last_name)`)
     .or(REAL_DEALS_OR)
@@ -183,7 +220,7 @@ export default async function Dashboard(
   // 88 ids and silently short at a thousand. scripts/check-the-whole-book.sh
   // caught it before it shipped, which is what it is for.
   const { rows: detail } = needDetail.length
-    ? await everyRow<any>((from, to) => supabase.from('deals')
+    ? await everyRow<any>((from, to) => read.from('deals')
         .select(HEAVY_SELECT).in('id', needDetail).order('id').range(from, to))
     : { rows: [] as any[] }
   const rawDeals = withTheDetail(rawLight as any[], detail as any[])
@@ -213,7 +250,7 @@ export default async function Dashboard(
     .from('settings').select('week_tab').eq('id', 'singleton').maybeSingle()
   const weekTab = (oneSetting as any)?.week_tab || null
 
-  const { data: brokerRows } = await supabase.from('brokers').select('broker_key, name, team, colour')
+  const { data: brokerRows } = await read.from('brokers').select('broker_key, name, team, colour')
   // WHAT THE BUSINESS IS AIMING AT THIS WEEK. One row, beside the brands.
   const { data: settingsRow } = await supabase.from('settings')
     .select('week_target').eq('id', 'singleton').maybeSingle()
@@ -244,7 +281,7 @@ export default async function Dashboard(
   //
   // Keyed by broker key, lower case, the same way brokerNames is. A key that
   // is missing here means he has not pressed it, which is the answer.
-  const { data: brokerLogins } = await supabase.from('user_profiles')
+  const { data: brokerLogins } = await read.from('user_profiles')
     .select('broker_key, week_done_at').not('broker_key', 'is', null)
   const weekDone: Record<string, { week_done_at?: string | null }> = {}
   for (const u of (brokerLogins || []) as any[]) {
@@ -287,7 +324,7 @@ export default async function Dashboard(
     // Ria is inactive and NOT on leave - she has left credit, and she stays off.
     // See docs/the-settlement-team.sql for the same mistake made the other way
     // round, where a permission was read as a job.
-    supabase.from('credit_officers').select('id, name, active, on_leave')
+    read.from('credit_officers').select('id, name, active, on_leave')
       .or('active.eq.true,on_leave.eq.true').order('name'),
     // THREE DAYS, AND THE FORTNIGHT BEHIND THEM.
     //
@@ -295,7 +332,7 @@ export default async function Dashboard(
     // a deal says how many earlier days carried it without being ticked off -
     // which is read off these same rows rather than stored. Fourteen days is
     // enough for that number and small enough to be one query.
-    supabase.from('daily_plans')
+    read.from('daily_plans')
       .select('officer_id, broker_key, plan_date, deal_ids, confirmed_at, notes, on_it_now, '
         + 'yesterday_ok_at, informed_at, yesterday_added, yesterday_removed, order_from, seen_at, '
         + 'tracking, tracked_at')
