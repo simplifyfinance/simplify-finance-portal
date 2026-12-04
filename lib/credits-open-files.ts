@@ -64,6 +64,21 @@ export function stillCredits(deal: any): boolean {
  */
 export function waitingOnTheBank(deal: any): boolean {
   if (!stillCredits(deal)) return false
+  // PRE-APPROVED IS PAST IT TOO - 4 Dec 2026.
+  //
+  // David Boyton FHB OO Preapp sat in this box at 64 days. A pre-approval
+  // never gets a formal approval date, so stillCredits() let it through and it
+  // would have stayed there until it settled or somebody marked it lost.
+  //
+  // Fabio: "if a file is pre-ppaorved don show there I dotn want 64 days just
+  // lodged deals that are NOT FORMAL got it?" And on whether it comes back
+  // when the real application lodges: "it goes formal and we dont need credit
+  // so dotn worry the minute it enters pre-approved remove."
+  //
+  // So it is gone the moment preapproval_at is written, and it does not
+  // return. Past pre-approval the only step left is formal, and formal is
+  // already off her list - there is nothing credit does with it either way.
+  if (txt(deal?.preapproval_at)) return false
   return !!txt(deal?.lodged_at)
 }
 

@@ -135,6 +135,42 @@ describe('lodged, waiting on the bank', () => {
     expect(waitingOnTheBank(undefined)).toBe(false)
   })
 
+  // PRE-APPROVED IS PAST IT TOO - 4 Dec 2026.
+  //
+  // David Boyton FHB OO Preapp sat in this box at 64 days. A pre-approval
+  // never gets a formal approval date, so the formal rule above let it through
+  // and it would have stayed until it settled or somebody marked it lost.
+  //
+  // Fabio: "if a file is pre-ppaorved don show there I dotn want 64 days just
+  // lodged deals that are NOT FORMAL got it?"
+  it('a pre-approved deal is gone from the box', () => {
+    expect(waitingOnTheBank({
+      lodged_at: '2026-10-01', preapproval_at: '2026-10-20',
+    })).toBe(false)
+  })
+
+  // AND IT DOES NOT COME BACK. Asked whether a pre-approval that later lodges
+  // for real should return: "it goes formal and we dont need credit so dotn
+  // worry the minute it enters pre-approved remove." Past pre-approval the
+  // only step left is formal, and formal is already off her list.
+  it('and does not return when it lodges again', () => {
+    expect(waitingOnTheBank({
+      lodged_at: '2026-12-01', preapproval_at: '2026-10-20',
+    })).toBe(false)
+  })
+
+  // THE BOX IS ONE WINDOW: lodged, and nothing has come back yet.
+  it('leaving only the window between lodgement and an answer', () => {
+    const inside = { lodged_at: '2026-11-20' }
+    expect(waitingOnTheBank(inside)).toBe(true)
+    for (const past of [
+      { ...inside, preapproval_at: '2026-11-25' },
+      { ...inside, formal_approval_at: '2026-11-25' },
+      { ...inside, settled_at: '2026-12-01' },
+      { ...inside, status: 'lost' },
+    ]) expect(waitingOnTheBank(past)).toBe(false)
+  })
+
   // IT IS stillCredits() PLUS ONE WORD, and it must stay that way: a second
   // idea of "formal" in this file is exactly the drift the file exists to stop.
   it('is her own list, narrowed - never a second idea of formal', () => {
